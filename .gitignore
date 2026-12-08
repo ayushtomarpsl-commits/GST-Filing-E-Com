@@ -24,3 +24,21 @@ b2cs_upload.csv
 scratch_inspect*.py
 
 .claude/
+
+# Synthetic sample reports are fake and meant to be committed
+!samples/synthetic/
+!samples/synthetic/**
+
+# --- Promo reel (marketing/reel): generated files ---
+marketing/reel/node_modules/
+marketing/reel/frames/
+marketing/reel/out/
+
+# Cloudflare secrets and local state
+.dev.vars
+.wrangler/
+
+# --- Internal notes and promo kit: keep local (not part of the public code) ---
+CLAUDE.md
+docs/
+marketing/

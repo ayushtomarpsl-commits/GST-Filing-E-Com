@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GST Helper for E-Commerce Sellers</title>
+  <meta name="description" content="Make GSTR-1 and GSTR-3B portal files from your Amazon, Flipkart and Meesho reports. Runs in your browser: your reports never leave your computer.">
+  <meta name="theme-color" content="#111722">
+  <script>
+    // Apply the saved theme before paint (light, dark or system).
+    (function () { try { var t = localStorage.getItem("gst-theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {} })();
+  </script>
+  <link rel="icon" href="assets/img/favicon-64.png" type="image/png" sizes="64x64">
+  <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
+  <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/bold/style.css">
+  <link rel="stylesheet" href="assets/css/tokens.css?v=2">
+  <link rel="stylesheet" href="assets/css/app.css?v=5">
+</head>
+<body>
+<div class="shell">
+
+  <!-- Sidebar (desktop) -->
+  <aside class="sidebar" aria-label="App menu">
+    <a class="brand" href="index.html" aria-label="GST Helper home">
+      <img class="brand-logo" src="assets/img/computer-hub-logo.png" width="44" height="44" alt="">
+      <span class="brand-text"><b>GST Helper</b><small>by Computer Hub</small></span>
+    </a>
+
+    <nav class="side-nav" aria-label="Main">
+      <button class="side-link is-active" data-view="upload" type="button"><i class="ph ph-upload-simple" aria-hidden="true"></i>New return</button>
+      <button class="side-link" data-view="results" type="button" id="navResults" disabled><i class="ph ph-squares-four" aria-hidden="true"></i>Results</button>
+      <a class="side-link" href="help.html"><i class="ph ph-book-open-text" aria-hidden="true"></i>Guide</a>
+    </nav>
+
+    <div class="side-card">
+      <i class="ph ph-shield-check" aria-hidden="true"></i>
+      <p><b>Private by design</b>Your report files are read inside this browser and never uploaded.</p>
+    </div>
+
+    <div class="side-foot">
+      <span class="side-label" id="themeLabel">Theme</span>
+      <div class="seg" role="radiogroup" aria-labelledby="themeLabel">
+        <button type="button" role="radio" data-theme-set="light">Light</button>
+        <button type="button" role="radio" data-theme-set="dark">Dark</button>
+        <button type="button" role="radio" data-theme-set="system">Auto</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Mobile header -->
+  <header class="mobile-bar">
+    <a class="brand" href="index.html" aria-label="GST Helper home"><img class="brand-logo" src="assets/img/computer-hub-logo.png" width="36" height="36" alt=""><span class="brand-text"><b>GST Helper</b></span></a>
+    <div class="mobile-actions">
+      <button class="icon-btn" type="button" id="mobileResults" data-view="results" hidden aria-label="Show results"><i class="ph-bold ph-squares-four" aria-hidden="true"></i></button>
+      <a class="icon-btn" href="help.html" aria-label="Open the guide"><i class="ph-bold ph-book-open-text" aria-hidden="true"></i></a>
+      <button class="icon-btn" type="button" id="mobileTheme" aria-label="Switch light or dark theme"><i class="ph-bold ph-moon" aria-hidden="true"></i></button>
+    </div>
+  </header>
+
+  <main class="main">
+
+    <!-- ============ UPLOAD VIEW ============ -->
+    <section class="view" id="viewUpload" aria-labelledby="uploadTitle">
+      <div class="topbar card">
+        <div class="field field-period">
+          <label class="field-label" for="period">Return period</label>
+          <span class="field-input"><button class="period-btn" type="button" id="periodBtn" aria-label="Pick the return month" aria-haspopup="dialog" aria-expanded="false" aria-controls="periodPop"><i class="ph ph-calendar-blank" aria-hidden="true"></i></button><input id="period" type="text" inputmode="numeric" maxlength="6" pattern="\d{6}" placeholder="Auto (MMYYYY)" autocomplete="off"></span>
+          <div class="period-pop" id="periodPop" role="dialog" aria-label="Pick the return month" hidden>
+            <div class="pp-head">
+              <button type="button" class="pp-nav" id="ppPrev" aria-label="Previous year"><i class="ph-bold ph-caret-left" aria-hidden="true"></i></button>
+              <b id="ppYear" aria-live="polite"></b>
+              <button type="button" class="pp-nav" id="ppNext" aria-label="Next year"><i class="ph-bold ph-caret-right" aria-hidden="true"></i></button>
+            </div>
+            <div class="pp-grid" id="ppGrid"></div>
+            <div class="pp-foot">
+              <button type="button" class="pp-link" id="ppLast">Last month</button>
+              <button type="button" class="pp-link" id="ppAuto">Auto-detect</button>
+            </div>
+          </div>
+        </div>
+        <div class="field field-status" aria-live="polite">
+          <span class="field-label">Selected</span>
+          <span class="field-value" id="selCount">No files yet</span>
+        </div>
+        <button class="btn btn-brass" type="button" id="runBtn" disabled><i class="ph-bold ph-lightning" aria-hidden="true"></i>Make return files</button>
+      </div>
+
+      <div class="page-head">
+        <h1 id="uploadTitle">New return</h1>
+        <p>Pick the folder with this month's marketplace reports. I find every file, check it and build the GST portal files.</p>
+      </div>
+
+      <div class="bento bento-upload">
+        <!-- Big pine drop card -->
+        <div class="card card-pine drop" id="dropZone">
+          <div class="drop-dots" aria-hidden="true"></div>
+          <div class="drop-body">
+            <span class="kicker">Step 2 of 3</span>
+            <h2>Drop your reports folder here</h2>
+            <p>Amazon, Flipkart and Meesho tax reports, plus the GSTR-2B JSON if you have it. Zip files are fine.</p>
+            <div class="drop-actions">
+              <button class="btn btn-brass btn-lg" type="button" id="pickFolder"><i class="ph-bold ph-folder-open" aria-hidden="true"></i>Choose folder</button>
+              <button class="btn btn-ghost-light" type="button" id="pickFiles"><i class="ph-bold ph-files" aria-hidden="true"></i>Choose files</button>
+            </div>
+            <input type="file" id="folderInput" webkitdirectory multiple hidden>
+            <input type="file" id="filesInput" multiple accept=".csv,.xlsx,.xls,.zip,.json" hidden>
+            <div class="picked" id="picked" hidden>
+              <p class="picked-summary" id="pickedSummary"></p>
+              <details class="picked-list">
+                <summary>See the files</summary>
+                <ul id="pickedList"></ul>
+              </details>
+              <button class="link-light" type="button" id="clearPicked">Clear selection</button>
+            </div>
+          </div>
+          <ol class="steps-strip">
+            <li><b>1</b>Download reports</li>
+            <li class="is-now"><b>2</b>Pick the folder</li>
+            <li><b>3</b>Upload JSON to the GST portal</li>
+          </ol>
+        </div>
+
+        <!-- Access code + engine status -->
+        <div class="card stat-card access-card" id="engineCard">
+          <div class="card-top"><span class="kicker" id="accessKicker">Access code</span><i class="ph ph-key" aria-hidden="true" id="accessIcon"></i></div>
+          <form class="access-form" id="accessForm" autocomplete="off" novalidate>
+            <label class="sr-only" for="accessCode">Your 6-character access code</label>
+            <div class="access-row">
+              <input id="accessCode" class="access-input" type="text" inputmode="text" maxlength="7" placeholder="ABC234" spellcheck="false" autocapitalize="characters">
+              <button class="btn btn-brass btn-sm" type="submit" id="accessBtn">Unlock</button>
+            </div>
+            <p class="access-msg" id="accessMsg" role="status">Enter the code you got to make return files.</p>
+            <p class="access-buy" id="accessBuy" hidden><a id="buyLink" href="#" target="_blank" rel="noopener"><i class="ph-bold ph-whatsapp-logo" aria-hidden="true"></i><span id="buyText">Get a code on WhatsApp</span></a><small id="priceText"></small></p>
+          </form>
+          <div class="access-on" id="accessOn" hidden>
+            <p class="stat-big" id="engineState">Loading</p>
+            <p class="stat-sub" id="engineLabel">Preparing the GST engine in your browser…</p>
+            <div class="meter" aria-hidden="true"><span id="engineMeter"></span></div>
+            <p class="access-meta"><span id="licClient"></span><span id="licLeft"></span></p>
+          </div>
+        </div>
+
+        <!-- Privacy -->
+        <div class="card stat-card">
+          <div class="card-top"><span class="kicker">Privacy</span><i class="ph ph-lock-key" aria-hidden="true"></i></div>
+          <p class="stat-big">Files stay here</p>
+          <p class="stat-sub">Reports are read on this computer and never uploaded. Only a short summary of each run (period, GSTIN, totals) is saved to your account.</p>
+        </div>
+
+        <!-- Output -->
+        <div class="card stat-card">
+          <div class="card-top"><span class="kicker">You get</span><i class="ph ph-file-arrow-down" aria-hidden="true"></i></div>
+          <p class="stat-big">GSTR-1 + 3B</p>
+          <p class="stat-sub">Portal-ready JSON, a B2CS CSV and an Excel workbook to cross-check.</p>
+        </div>
+      </div>
+
+      <div class="alert alert-error" id="uploadError" role="alert" hidden></div>
+
+      <!-- What to download -->
+      <h2 class="section-title">Step 1: what to download</h2>
+      <div class="bento bento-sources">
+        <article class="card source">
+          <div class="source-head"><span class="badge badge-amazon">Amazon</span><span class="source-where">Seller Central</span></div>
+          <ul>
+            <li><b>MTR B2C CSV</b><span>Tax Document Library. Gives invoice numbers for Table 13.</span></li>
+            <li><b>GST Ready-to-File xlsx</b><span>GST Reports page. B2CS, B2CL and HSN.</span></li>
+          </ul>
+        </article>
+        <article class="card source">
+          <div class="source-head"><span class="badge badge-flipkart">Flipkart</span><span class="source-where">Seller Hub, Reports</span></div>
+          <ul>
+            <li><b>GSTR return report xlsx</b><span>GST Reports. Official totals, HSN and invoice series.</span></li>
+            <li><b>Sales Report xlsx</b><span>Needed for the credit-note series.</span></li>
+          </ul>
+        </article>
+        <article class="card source">
+          <div class="source-head"><span class="badge badge-meesho">Meesho</span><span class="source-where">Supplier Panel, Download</span></div>
+          <ul>
+            <li><b>GST Report zip</b><span>tcs_sales and tcs_sales_return.</span></li>
+            <li><b>Supplier Tax Invoice zip</b><span>Tax_invoice_details.xlsx for Table 13.</span></li>
+          </ul>
+        </article>
+        <article class="card source">
+          <div class="source-head"><span class="badge badge-portal">GST Portal</span><span class="source-where">For GSTR-3B Table 4</span></div>
+          <ul>
+            <li><b>GSTR-2B JSON</b><span>Returns Dashboard, month, GSTR-2B, Download, "Generate JSON file to download". Optional: gives your ITC on marketplace fees.</span></li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <!-- ============ PROCESSING VIEW ============ -->
+    <section class="view" id="viewWorking" hidden aria-live="polite">
+      <div class="card card-pine working">
+        <div class="drop-dots" aria-hidden="true"></div>
+        <div class="working-body">
+          <span class="spinner" aria-hidden="true"></span>
+          <h2 id="workTitle">Reading your reports</h2>
+          <p id="workLabel">This usually takes a few seconds.</p>
+          <div class="meter meter-light" aria-hidden="true"><span id="workMeter"></span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ RESULTS VIEW ============ -->
+    <section class="view" id="viewResults" hidden aria-labelledby="resultsTitle">
+      <div class="topbar card">
+        <div class="field">
+          <span class="field-label">Return period</span>
+          <span class="field-value" id="resPeriod">-</span>
+        </div>
+        <div class="field">
+          <span class="field-label">Seller GSTIN</span>
+          <span class="field-value mono" id="resGstin">-</span>
+        </div>
+        <div class="topbar-actions">
+          <button class="btn btn-quiet" type="button" id="newReturn"><i class="ph-bold ph-arrow-counter-clockwise" aria-hidden="true"></i>New return</button>
+          <a class="btn btn-brass" id="downloadAll" href="#" download><i class="ph-bold ph-download-simple" aria-hidden="true"></i>Download all</a>
+        </div>
+      </div>
+
+      <div class="page-head">
+        <h1 id="resultsTitle">Your return files</h1>
+        <p id="resultsLead">Check the notes first, then upload GSTR-1, and after it GSTR-3B.</p>
+      </div>
+
+      <div class="bento bento-results">
+        <div class="card card-pine total-card">
+          <div class="drop-dots" aria-hidden="true"></div>
+          <span class="kicker">Total tax this month</span>
+          <p class="total-big" id="totTax">0</p>
+          <p class="total-sub">on taxable value <b id="totTaxable">0</b></p>
+          <div class="split-bar" id="splitBar" aria-hidden="true"></div>
+          <ul class="split-legend" id="splitLegend"></ul>
+        </div>
+        <div class="card mini"><span class="kicker">IGST</span><p class="mini-big" id="totIgst">0</p><p class="mini-sub">Other-state sales</p></div>
+        <div class="card mini"><span class="kicker">CGST + SGST</span><p class="mini-big" id="totCsgst">0</p><p class="mini-sub">Home-state sales</p></div>
+        <div class="card mini"><span class="kicker">Cess</span><p class="mini-big" id="totCess">0</p><p class="mini-sub">If any</p></div>
+        <div class="card mini"><span class="kicker">Files found</span><p class="mini-big" id="totFiles">0</p><p class="mini-sub" id="totFilesSub">reports read</p></div>
+      </div>
+
+      <div class="card notes" id="notesCard" hidden>
+        <div class="card-top"><h2>Check before filing</h2><span class="count-pill" id="notesCount"></span></div>
+        <ul class="notes-list" id="notesList"></ul>
+      </div>
+
+      <h2 class="section-title">Platforms</h2>
+      <div class="bento bento-platforms" id="platforms"></div>
+
+      <h2 class="section-title">GSTR-1 tables</h2>
+      <div class="bento bento-tables" id="tableCards"></div>
+
+      <h2 class="section-title" id="fullTitle">Full returns</h2>
+      <div class="full-cards" id="fullCards"></div>
+
+      <div class="bento bento-extra">
+        <div class="card extra">
+          <h2>Also in your download</h2>
+          <ul class="dl-list" id="extraDownloads"></ul>
+        </div>
+        <details class="card scan">
+          <summary><h2>File scan</h2><span class="count-pill" id="scanCount"></span><i class="ph-bold ph-caret-down" aria-hidden="true"></i></summary>
+          <div class="table-wrap"><table class="scan-table">
+            <thead><tr><th>File</th><th>Platform</th><th>Kind</th><th>Status</th><th>Note</th></tr></thead>
+            <tbody id="scanRows"></tbody>
+          </table></div>
+        </details>
+      </div>
+    </section>
+
+    <footer class="foot">Runs in your browser. Not affiliated with GSTN. Always check the numbers before you file.</footer>
+  </main>
+</div>
+
+<script src="assets/js/app.js?v=4"></script>
+</body>
+</html>

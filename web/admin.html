@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>GST Helper Admin</title>
+  <meta name="theme-color" content="#111722">
+  <script>
+    // Apply the saved theme before paint (light, dark or system).
+    (function () { try { var t = localStorage.getItem("gst-theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {} })();
+  </script>
+  <link rel="icon" href="assets/img/favicon-64.png" type="image/png" sizes="64x64">
+  <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
+  <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/bold/style.css">
+  <link rel="stylesheet" href="assets/css/tokens.css?v=2">
+  <link rel="stylesheet" href="assets/css/admin.css?v=2">
+</head>
+<body>
+
+<!-- Sign in -->
+<div class="login" id="login" hidden>
+  <form class="card login-card" id="loginForm" autocomplete="off">
+    <div class="brand brand-dark">
+      <img class="brand-logo" src="assets/img/computer-hub-logo.png" width="44" height="44" alt="">
+      <span class="brand-text"><b>GST Helper</b><small>Admin</small></span>
+    </div>
+    <h1>Sign in</h1>
+    <p class="muted">Enter the admin key to manage access codes, runs and visitors.</p>
+    <label class="fld">
+      <span class="field-label">Admin key</span>
+      <input id="keyInput" type="password" autocomplete="current-password" required>
+    </label>
+    <label class="tick"><input type="checkbox" id="keepIn"><span>Keep me signed in on this computer</span></label>
+    <p class="msg msg-error" id="loginError" role="alert" hidden></p>
+    <button class="btn btn-brass btn-lg" type="submit" id="loginBtn"><i class="ph-bold ph-lock-key" aria-hidden="true"></i>Sign in</button>
+  </form>
+</div>
+
+<!-- App -->
+<div class="shell" id="app" hidden>
+  <aside class="sidebar" aria-label="Admin menu">
+    <div class="brand">
+      <img class="brand-logo" src="assets/img/computer-hub-logo.png" width="44" height="44" alt="">
+      <span class="brand-text"><b>GST Helper</b><small>Admin</small></span>
+    </div>
+    <nav class="side-nav" id="sideNav" aria-label="Sections"></nav>
+    <div class="side-foot">
+      <span class="side-label" id="themeLabel">Theme</span>
+      <div class="seg" role="radiogroup" aria-labelledby="themeLabel">
+        <button type="button" role="radio" data-theme-set="light">Light</button>
+        <button type="button" role="radio" data-theme-set="dark">Dark</button>
+        <button type="button" role="radio" data-theme-set="system">Auto</button>
+      </div>
+      <button class="side-link" type="button" data-signout><i class="ph ph-sign-out" aria-hidden="true"></i>Sign out</button>
+    </div>
+  </aside>
+
+  <header class="mobile-bar">
+    <div class="mobile-top">
+      <div class="brand"><img class="brand-logo" src="assets/img/computer-hub-logo.png" width="44" height="44" alt=""><span class="brand-text"><b>GST Helper</b><small>Admin</small></span></div>
+      <div class="mobile-actions">
+        <button class="icon-btn" type="button" id="mobileTheme" aria-label="Switch light or dark theme"><i class="ph-bold ph-moon" aria-hidden="true"></i></button>
+        <button class="icon-btn" type="button" data-signout aria-label="Sign out"><i class="ph-bold ph-sign-out" aria-hidden="true"></i></button>
+      </div>
+    </div>
+    <nav class="mobile-nav" id="mobileNav" aria-label="Sections"></nav>
+  </header>
+
+  <main class="main">
+    <div class="banner" id="banner" role="alert" hidden></div>
+    <section class="view" id="sec-dashboard" hidden></section>
+    <section class="view" id="sec-codes" hidden></section>
+    <section class="view" id="sec-promos" hidden></section>
+    <section class="view" id="sec-runs" hidden></section>
+    <section class="view" id="sec-visits" hidden></section>
+    <section class="view" id="sec-settings" hidden></section>
+  </main>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<script src="assets/js/admin.js?v=1"></script>
+</body>
+</html>

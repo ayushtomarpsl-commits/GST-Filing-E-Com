@@ -1,0 +1,436 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Help | GST Helper for E-Commerce</title>
+<meta name="description" content="A step-by-step guide for your first GST filing with GST Helper: download reports, process them in your browser, upload GSTR-1 and check GSTR-3B.">
+<meta name="theme-color" content="#111722">
+<link rel="icon" href="assets/img/favicon-64.png" type="image/png" sizes="64x64">
+<link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
+<script>
+(function () {
+  try {
+    var t = localStorage.getItem('gst-theme');
+    if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+  } catch (e) {}
+})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/tokens.css?v=2">
+<link rel="stylesheet" href="assets/css/help.css?v=2">
+</head>
+<body>
+<a class="skip" href="#guide">Skip to the guide</a>
+
+<header class="topbar">
+  <div class="topbar-in">
+    <a class="brand" href="index.html" aria-label="GST Helper, home">
+      <img class="brand-logo" src="assets/img/computer-hub-logo.png" width="40" height="40" alt="">
+      <span class="brand-name">GST Helper</span>
+    </a>
+    <div class="topbar-actions">
+      <a class="btn btn-brass" href="index.html">Back to the app</a>
+      <button class="icon-btn" id="themeToggle" type="button" aria-label="Switch to dark mode" title="Switch light or dark mode">
+        <svg class="ic ic-moon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+        <svg class="ic ic-sun" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<div class="page">
+  <aside class="toc" aria-label="On this page">
+    <details class="toc-box" id="tocBox" open>
+      <summary>On this page</summary>
+      <ol class="toc-list">
+        <li><a href="#step-1"><span class="toc-n">1</span>Download reports</a></li>
+        <li><a href="#step-2"><span class="toc-n">2</span>One folder</a></li>
+        <li><a href="#step-3"><span class="toc-n">3</span>Process in the app</a></li>
+        <li><a href="#step-4"><span class="toc-n">4</span>Upload GSTR-1</a></li>
+        <li><a href="#step-5"><span class="toc-n">5</span>GSTR-3B</a></li>
+        <li><a href="#faq"><span class="toc-n">?</span>Common questions</a></li>
+      </ol>
+    </details>
+  </aside>
+
+  <main id="guide" class="guide" tabindex="-1">
+
+    <section class="hero card card-pine" aria-labelledby="top-title">
+      <p class="kicker">First filing guide</p>
+      <h1 id="top-title">How to use GST Helper, step by step</h1>
+      <p class="lede">Follow the five steps in order. It takes about 20 minutes. Your report files are processed in your browser, on your own computer, and never uploaded. You need an access code to make the return files.</p>
+      <ul class="pills" aria-label="The five steps">
+        <li><a href="#step-1">1 Download</a></li>
+        <li><a href="#step-2">2 Folder</a></li>
+        <li><a href="#step-3">3 Process</a></li>
+        <li><a href="#step-4">4 GSTR-1</a></li>
+        <li><a href="#step-5">5 GSTR-3B</a></li>
+      </ul>
+    </section>
+
+    <!-- STEP 1 -->
+    <section class="step" id="step-1" aria-labelledby="h-step-1">
+      <header class="step-head">
+        <span class="step-num" aria-hidden="true">1</span>
+        <div>
+          <h2 id="h-step-1">Download your monthly reports</h2>
+          <p class="step-lede">Do this once every month. You need up to 7 files from 4 websites. Menu names can change a little.</p>
+        </div>
+      </header>
+
+      <div class="grid-2">
+        <article class="card platform">
+          <div class="plat-head"><span class="badge b-amazon">Amazon</span><span class="plat-note">2 files from Seller Central</span></div>
+          <ol class="routes">
+            <li>
+              <p class="route-label">File 1: MTR B2C</p>
+              <ul class="crumbs" aria-label="Click path">
+                <li>Seller Central</li><li>Reports</li><li>Tax Document Library</li><li class="final">Merchant Tax Report (MTR) B2C</li>
+              </ul>
+              <p class="route-out"><span class="ext ext-csv">CSV</span> Pick your month. This file has the invoice numbers for Table 13.</p>
+            </li>
+            <li>
+              <p class="route-label">File 2: GST Ready-to-File</p>
+              <ul class="crumbs" aria-label="Click path">
+                <li>Seller Central</li><li>GST Reports</li><li>GST Ready-to-File Reports</li><li class="final">Download Report</li>
+              </ul>
+              <p class="route-out"><span class="ext ext-xlsx">XLSX</span> This file has the B2CS, B2CL and HSN data.</p>
+            </li>
+          </ol>
+        </article>
+
+        <article class="card platform">
+          <div class="plat-head"><span class="badge b-flipkart">Flipkart</span><span class="plat-note">2 files from Seller Hub</span></div>
+          <ol class="routes">
+            <li>
+              <p class="route-label">File 1: GSTR return report</p>
+              <ul class="crumbs" aria-label="Click path">
+                <li>Seller Hub</li><li>Reports</li><li>GST Reports</li><li class="final">GSTR return report</li>
+              </ul>
+              <p class="route-out"><span class="ext ext-xlsx">XLSX</span> This file has the official monthly totals and the HSN sheets.</p>
+            </li>
+            <li>
+              <p class="route-label">File 2: Sales Report</p>
+              <ul class="crumbs" aria-label="Click path">
+                <li>Seller Hub</li><li>Reports</li><li class="final">Sales Report</li>
+              </ul>
+              <p class="route-out"><span class="ext ext-xlsx">XLSX</span> This file is needed for the credit-note series.</p>
+            </li>
+          </ol>
+        </article>
+
+        <article class="card platform">
+          <div class="plat-head"><span class="badge b-meesho">Meesho</span><span class="plat-note">2 zip files from Supplier Panel</span></div>
+          <ol class="routes">
+            <li>
+              <p class="route-label">File 1: GST Report</p>
+              <ul class="crumbs" aria-label="Click path">
+                <li>Supplier Panel</li><li>Download</li><li class="final">GST Report</li>
+              </ul>
+              <p class="route-out"><span class="ext ext-zip">ZIP</span> Inside it: <code>tcs_sales.xlsx</code> and <code>tcs_sales_return.xlsx</code>.</p>
+            </li>
+            <li>
+              <p class="route-label">File 2: Supplier Tax Invoice</p>
+              <ul class="crumbs" aria-label="Click path">
+                <li>Supplier Panel</li><li>Download</li><li class="final">Supplier Tax Invoice</li>
+              </ul>
+              <p class="route-out"><span class="ext ext-zip">ZIP</span> Inside it: <code>Tax_invoice_details.xlsx</code>.</p>
+            </li>
+          </ol>
+        </article>
+
+        <article class="card platform">
+          <div class="plat-head"><span class="badge b-gst">GST Portal</span><span class="plat-note">1 file, needed for GSTR-3B ITC</span></div>
+          <ol class="routes">
+            <li>
+              <p class="route-label">File 1: GSTR-2B</p>
+              <ul class="crumbs" aria-label="Click path">
+                <li>services.gst.gov.in</li><li>Login</li><li>Returns Dashboard</li><li>Select month</li><li>GSTR-2B tile</li><li>Download</li><li class="final">GENERATE JSON FILE TO DOWNLOAD</li>
+              </ul>
+              <p class="route-out"><span class="ext ext-json">JSON</span> The app uses this file for GSTR-3B Table 4 (ITC).</p>
+            </li>
+          </ol>
+        </article>
+      </div>
+    </section>
+
+    <!-- STEP 2 -->
+    <section class="step" id="step-2" aria-labelledby="h-step-2">
+      <header class="step-head">
+        <span class="step-num" aria-hidden="true">2</span>
+        <div>
+          <h2 id="h-step-2">Put everything in ONE folder</h2>
+          <p class="step-lede">Make one folder on your computer for the month. Move all the files you downloaded into it.</p>
+        </div>
+      </header>
+
+      <div class="card">
+        <p class="kicker">Example folder, one month</p>
+        <div class="folder" role="group" aria-label="A folder holding all seven files">
+          <div class="folder-tab">June 2026 reports</div>
+          <ul class="files">
+            <li><span class="dot d-amazon" aria-hidden="true"></span>Amazon MTR B2C<span class="ext ext-csv">CSV</span></li>
+            <li><span class="dot d-amazon" aria-hidden="true"></span>Amazon GST Ready-to-File<span class="ext ext-xlsx">XLSX</span></li>
+            <li><span class="dot d-flipkart" aria-hidden="true"></span>Flipkart GSTR return report<span class="ext ext-xlsx">XLSX</span></li>
+            <li><span class="dot d-flipkart" aria-hidden="true"></span>Flipkart Sales Report<span class="ext ext-xlsx">XLSX</span></li>
+            <li><span class="dot d-meesho" aria-hidden="true"></span>Meesho GST Report<span class="ext ext-zip">ZIP</span></li>
+            <li><span class="dot d-meesho" aria-hidden="true"></span>Meesho Supplier Tax Invoice<span class="ext ext-zip">ZIP</span></li>
+            <li><span class="dot d-gst" aria-hidden="true"></span>GSTR-2B from the portal<span class="ext ext-json">JSON</span></li>
+          </ul>
+          <p class="folder-note">7 files in total. Zips stay zipped.</p>
+        </div>
+        <ul class="plain-list">
+          <li>Zips do <strong>NOT</strong> need extraction. The app opens them itself.</li>
+          <li>Do <strong>not</strong> mix months in one folder. The app leaves out wrong-month files and warns you.</li>
+          <li>Keep the original file names. Do not rename the downloads.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- STEP 3 -->
+    <section class="step" id="step-3" aria-labelledby="h-step-3">
+      <header class="step-head">
+        <span class="step-num" aria-hidden="true">3</span>
+        <div>
+          <h2 id="h-step-3">Process in the app</h2>
+          <p class="step-lede">Give the app your files. It reads them and builds the portal JSON files for you.</p>
+        </div>
+      </header>
+
+      <div class="grid-2 grid-top">
+        <div class="card">
+          <ol class="big-steps">
+            <li><strong>Choose your folder.</strong> In the app, click <strong>Choose folder</strong> and pick the folder from Step 2, or drag the folder onto the green box. The app lists the files it found. To pick single files, click <strong>Choose files</strong>.</li>
+            <li><strong>Type the month (optional).</strong> In the <strong>Return period</strong> box, use MMYYYY, like 062026 for June 2026. Or leave it blank. The app finds the month itself.</li>
+            <li><strong>Click Make return files.</strong> The results appear in a few seconds. The very first time, the app downloads its engine once (about 30 MB), so give it 15 to 30 seconds.</li>
+          </ol>
+        </div>
+
+        <div class="card card-pine privacy">
+          <p class="kicker">Private by design</p>
+          <h3>Your files never leave your computer</h3>
+          <p>The browser reads the folder you pick and does all the work on your own computer. Your report files are never uploaded. Only a short summary of each run (period, GSTIN, file names, totals) is saved to your access code, so we can help if something goes wrong.</p>
+        </div>
+      </div>
+
+      <div class="card mock-wrap">
+        <p class="kicker">What the form looks like</p>
+        <div class="mock" role="img" aria-label="Picture of the app form. Number 1 marks the folder button, number 2 marks the period box, number 3 marks the Make return files button.">
+          <div class="mock-row">
+            <span class="mock-btn">Choose folder</span><span class="call">1</span>
+            <span class="mock-btn mock-btn-brass">Make return files</span><span class="call">3</span>
+          </div>
+          <div class="mock-row">
+            <span class="mock-label">Return period</span>
+          </div>
+          <div class="mock-row">
+            <span class="mock-input">062026</span><span class="call">2</span>
+            <span class="mock-hint">Leave blank and the app finds the month itself.</span>
+          </div>
+        </div>
+      </div>
+
+      <h3 class="sub">How to read the results</h3>
+      <div class="grid-3">
+        <div class="tile t-error"><span class="chip chip-error">Error</span><p>Every red message is something to fix. Fix it and process again.</p></div>
+        <div class="tile t-warn"><span class="chip chip-warning">Warning</span><p>Yellow means read it and decide. The app still made the files.</p></div>
+        <div class="tile t-ok"><span class="chip chip-ok">OK</span><p>Green means all good.</p></div>
+      </div>
+      <ul class="plain-list card-list">
+        <li>The <strong>Check before filing</strong> box at the top lists every message, red ones first.</li>
+        <li>The <strong>platform tiles</strong> show what was found and what is missing for Amazon, Flipkart and Meesho.</li>
+        <li>The <strong>File scan</strong> table at the bottom shows every file. It tells you why each file was used or skipped.</li>
+        <li>Each <strong>result card</strong> is one GSTR-1 table. Use <strong>Copy JSON</strong> or <strong>Download</strong> on the card you need.</li>
+      </ul>
+
+      <div class="card sample" role="img" aria-label="Picture of one result card. It shows the table name, row count, taxable value, tax value, and two buttons: Copy JSON and Download.">
+        <span class="tag">Table 7</span>
+        <p class="sample-title">Table 7: B2CS</p>
+        <p class="sample-sub">State-wise B2C sales summary</p>
+        <dl class="stats">
+          <div><dt>Rows</dt><dd>42</dd></div>
+          <div><dt>Taxable</dt><dd>&#8377;1,23,456.00</dd></div>
+          <div><dt>Tax</dt><dd>&#8377;22,222.40</dd></div>
+        </dl>
+        <div class="sample-btns"><span class="mock-btn">Copy JSON</span><span class="mock-btn mock-btn-brass">Download</span></div>
+      </div>
+    </section>
+
+    <!-- STEP 4 -->
+    <section class="step" id="step-4" aria-labelledby="h-step-4">
+      <header class="step-head">
+        <span class="step-num" aria-hidden="true">4</span>
+        <div>
+          <h2 id="h-step-4">Upload GSTR-1 on the GST portal</h2>
+          <p class="step-lede">Take the full JSON file from Step 3 and upload it on the portal.</p>
+        </div>
+      </header>
+
+      <div class="card">
+        <ol class="timeline">
+          <li><strong>Login</strong> at <strong>services.gst.gov.in</strong>.</li>
+          <li>Go to <strong>Returns Dashboard</strong>, pick your month, then open the <strong>GSTR-1</strong> tile.</li>
+          <li>Click <strong>PREPARE OFFLINE</strong>.</li>
+          <li>Click <strong>Upload</strong>, then <strong>Choose File</strong>. Select the downloaded <code>gstr1_full_&lt;month&gt;.json</code> file.</li>
+          <li><strong>Wait.</strong> The portal takes a few minutes to process the file.</li>
+          <li>Go back to the GSTR-1 <strong>online view</strong>. Check the tables against the app's cards: <strong>Table 5</strong> (B2CL), <strong>Table 7</strong> (B2CS), <strong>Table 12</strong> (HSN) and <strong>Table 13</strong> (Documents).</li>
+          <li>Click <strong>Generate Summary</strong>, then <strong>Submit</strong>, then <strong>File</strong> with EVC or DSC.</li>
+        </ol>
+      </div>
+
+      <div class="callout warn" role="note">
+        <p class="callout-title">Be careful before you file</p>
+        <p>Uploading the JSON replaces the matching sections already on the portal for that month. Check every table first. Filing is final and cannot be undone.</p>
+      </div>
+    </section>
+
+    <!-- STEP 5 -->
+    <section class="step" id="step-5" aria-labelledby="h-step-5">
+      <header class="step-head">
+        <span class="step-num" aria-hidden="true">5</span>
+        <div>
+          <h2 id="h-step-5">GSTR-3B, after GSTR-1 is filed</h2>
+          <p class="step-lede">The portal makes a draft GSTR-3B for you. Your job is to check it.</p>
+        </div>
+      </header>
+
+      <div class="flow" role="img" aria-label="Your filed GSTR-1 and your GSTR-2B flow into the portal's auto-made GSTR-3B draft. You check the draft against the app's GSTR-3B card.">
+        <div class="flow-col">
+          <div class="flow-box"><strong>GSTR-1, filed</strong><span>You did this in Step 4</span></div>
+          <div class="flow-box"><strong>GSTR-2B</strong><span>The portal makes it</span></div>
+        </div>
+        <span class="flow-arrow" aria-hidden="true"></span>
+        <div class="flow-box flow-hl"><strong>GSTR-3B draft</strong><span>Auto-made by the portal</span></div>
+        <span class="flow-arrow" aria-hidden="true"></span>
+        <div class="flow-box"><strong>Check with the app</strong><span>3.1(a), 3.2, Table 4</span></div>
+      </div>
+
+      <div class="card">
+        <ol class="big-steps">
+          <li>File GSTR-1 first (Step 4). The portal then <strong>auto-drafts GSTR-3B</strong> from your GSTR-1 and GSTR-2B.</li>
+          <li>Open the app's <strong>GSTR-3B card</strong>. Check each value on the portal: <strong>3.1(a)</strong> outward supplies, <strong>3.2</strong> state-wise supplies and <strong>Table 4</strong> ITC.</li>
+          <li>The app's JSON can also be used with the <strong>GSTR-3B offline utility</strong>.</li>
+          <li>Accept your TCS credit separately: Services, then Returns, then <strong>TDS and TCS credit received</strong>.</li>
+        </ol>
+      </div>
+
+      <div class="callout note" role="note">
+        <p class="callout-title">No GSTR-2B JSON given?</p>
+        <p>Then the app leaves Table 4 out on purpose. Use the portal's auto-drafted ITC instead.</p>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section class="step" id="faq" aria-labelledby="h-faq">
+      <header class="step-head">
+        <span class="step-num step-num-q" aria-hidden="true">?</span>
+        <div>
+          <h2 id="h-faq">Common questions</h2>
+          <p class="step-lede">Click a question to see the answer.</p>
+        </div>
+      </header>
+
+      <div class="faq">
+        <details class="faq-item">
+          <summary>The app excluded my file and said "wrong month"</summary>
+          <div class="faq-body">
+            <p>That file belongs to a different month. The app keeps one month per run, so your JSON stays clean.</p>
+            <p>Move files from other months to another folder, then process again. Check the File scan table to see which file was excluded.</p>
+          </div>
+        </details>
+        <details class="faq-item">
+          <summary>A state row is negative. Is that a problem?</summary>
+          <div class="faq-body">
+            <p>This happens when returns were more than sales in that state for that month. The app shows a yellow warning for it.</p>
+            <p>Check the row and your return data first. If the portal does not accept the negative value, talk to your tax advisor about adjusting it in a later month.</p>
+          </div>
+        </details>
+        <details class="faq-item">
+          <summary>HSN tax was corrected. Why?</summary>
+          <div class="faq-body">
+            <p>Platform HSN sheets sometimes show gross tax on free promo shipments. The tax looks too big for the taxable value.</p>
+            <p>The app fixes it: tax = taxable value &times; rate. It also tells you when it did this, so you can check.</p>
+          </div>
+        </details>
+        <details class="faq-item">
+          <summary>Which file gives invoice numbers for Table 13?</summary>
+          <div class="faq-body">
+            <p>Amazon: the <strong>MTR B2C CSV</strong> from the Tax Document Library.</p>
+            <p>Meesho: <strong>Tax_invoice_details.xlsx</strong>, inside the Supplier Tax Invoice zip.</p>
+            <p>Flipkart: the <strong>Sales Report</strong> xlsx is needed for the credit-note series.</p>
+          </div>
+        </details>
+        <details class="faq-item">
+          <summary>Is my data safe?</summary>
+          <div class="faq-body">
+            <p>Yes. Your reports are processed in your browser, on your own computer. The report files are never uploaded and never leave your machine. For your account we keep only a short summary of each run: the month, the seller GSTIN, file names and sizes, the totals, and any warnings. We also count page visits.</p>
+          </div>
+        </details>
+        <details class="faq-item">
+          <summary>Do I need to extract the zip files?</summary>
+          <div class="faq-body">
+            <p>No. Put the zips in the folder as they are. The app opens them itself.</p>
+          </div>
+        </details>
+        <details class="faq-item">
+          <summary>The portal shows different totals than the app</summary>
+          <div class="faq-body">
+            <p>First read the yellow warnings on the results page. They often explain the difference.</p>
+            <p>Then check the File scan table. Make sure every platform file was included and none was skipped. Fix and process again if needed.</p>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <p class="disclaimer">This tool prepares data to help you. You are responsible for what you file. When in doubt, ask your tax advisor.</p>
+  </main>
+</div>
+
+<script>
+(function () {
+  var root = document.documentElement;
+  var btn = document.getElementById('themeToggle');
+  function current() {
+    if (root.dataset.theme) return root.dataset.theme;
+    return window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+  function label() {
+    btn.setAttribute('aria-label', current() === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
+  }
+  label();
+  btn.addEventListener('click', function () {
+    var next = current() === 'dark' ? 'light' : 'dark';
+    root.dataset.theme = next;
+    try { localStorage.setItem('gst-theme', next); } catch (e) {}
+    label();
+  });
+
+  // In-page links: scroll without leaving # in the URL
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[href^="#"]');
+    if (!a) return;
+    var id = a.getAttribute('href').slice(1);
+    var el = id && document.getElementById(id);
+    if (!el) return;
+    e.preventDefault();
+    var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+    if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
+    el.focus({ preventScroll: true });
+    history.replaceState(null, '', location.pathname + location.search);
+    if (window.matchMedia('(max-width: 959px)').matches) {
+      var box = document.getElementById('tocBox');
+      if (box && box.contains(a)) box.open = false;
+    }
+  });
+
+  // TOC: open on desktop, collapsed on phones
+  var box = document.getElementById('tocBox');
+  if (box && window.matchMedia('(max-width: 959px)').matches) box.open = false;
+})();
+</script>
+</body>
+</html>

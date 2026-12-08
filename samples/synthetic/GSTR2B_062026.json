@@ -1,0 +1,23 @@
+{
+ "chksum": "synthetic",
+ "data": {
+  "gstin": "27AAPFU0939F1ZV",
+  "rtnprd": "062026",
+  "version": "1.0",
+  "itcsumm": {
+   "itcavl": {
+    "nonrevsup": {
+     "b2b": {
+      "igst": 1200.0,
+      "cgst": 450.0,
+      "sgst": 450.0,
+      "cess": 0.0
+     }
+    }
+   }
+  },
+  "docdata": {
+   "b2b": []
+  }
+ }
+}

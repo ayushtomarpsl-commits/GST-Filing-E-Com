@@ -1,0 +1,95 @@
+/* ==========================================================
+   GST Helper - design tokens. Palette "Computer Hub", taken from the Computer Hub logo
+   (web/assets/img/computer-hub-logo.png): black-navy badge, sky-blue ring, lime dashes,
+   yellow "Hub", violet + orange screen. Token names (brass, pine) are kept from the first
+   design so the CSS did not need renaming: brass = sky blue accent, pine = black-navy panels.
+   Light by default, dark via prefers-color-scheme or [data-theme="dark"].
+   Shape lock: 18px panels/cards, 12px inner tiles and inputs, pill buttons/chips.
+   ========================================================== */
+:root {
+  --brass: #1ba5e6;          /* logo ring sky blue: main buttons, highlights */
+  --brass-hover: #1290cc;
+  --brass-soft: #d9effa;
+  --brass-ink: #0b6fa3;      /* sky blue dark enough for small text: 5.4:1 */
+  --pine: #111722;           /* logo badge black-navy: sidebar, dark cards */
+  --pine-deep: #0a0f17;
+  --pine-soft: #e2ebf3;
+  --pine-ink: #111722;       /* text on pine-soft */
+  --terra: #c2410c;          /* errors (deep logo orange) */
+  --terra-soft: #fde4d4;
+  --lime: #5cd11c;           /* logo dashes: ok / success on dark */
+  --lime-ink: #2f7a0a;       /* lime text on light surfaces */
+  --lime-soft: #e2f6d5;
+  --sun: #ffd23f;            /* logo "Hub" yellow: warnings */
+  --sun-ink: #8a5a00;
+  --sun-soft: #fff2c2;
+  --violet: #b36be3;         /* logo computer frame */
+  --orange: #ff8a00;         /* logo screen */
+
+  --bg: #e4ebf2;             /* page tint */
+  --surface: #f8fafc;        /* cards */
+  --surface-2: #edf2f7;      /* inner tiles, inputs */
+  --ink: #0f1724;
+  --text: #435064;
+  --muted: #627085;
+  --line: #d3dce6;
+  --on-pine: #e6edf5;        /* text on pine surfaces */
+  --on-pine-muted: #9fb0c3;
+  --on-brass: #08111c;       /* sky-blue buttons use dark text: 6.9:1 */
+  --shadow: 0 1px 2px rgba(15, 23, 36, .06), 0 10px 30px -18px rgba(15, 23, 36, .38);
+
+  --r-card: 18px;
+  --r-tile: 12px;
+  --r-pill: 999px;
+  --font: "Urbanist", system-ui, sans-serif;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0b0f16;
+    --surface: #131a25;
+    --surface-2: #1a2331;
+    --ink: #e8eef6;
+    --text: #b3c0d0;
+    --muted: #8796aa;
+    --line: #253041;
+    --pine: #18243a;
+    --pine-deep: #121b2c;
+    --pine-soft: #1c2a40;
+    --pine-ink: #cfe3f7;
+    --brass-soft: #10324a;
+    --brass-ink: #5cc4f2;
+    --terra: #ff8a4c;
+    --terra-soft: #3d1d10;
+    --lime-ink: #8fe35c;
+    --lime-soft: #1b3512;
+    --sun-ink: #ffd96a;
+    --sun-soft: #3a3011;
+    --shadow: 0 10px 30px -18px rgba(0, 0, 0, .75);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0b0f16;
+  --surface: #131a25;
+  --surface-2: #1a2331;
+  --ink: #e8eef6;
+  --text: #b3c0d0;
+  --muted: #8796aa;
+  --line: #253041;
+  --pine: #18243a;
+  --pine-deep: #121b2c;
+  --pine-soft: #1c2a40;
+  --pine-ink: #cfe3f7;
+  --brass-soft: #10324a;
+  --brass-ink: #5cc4f2;
+  --terra: #ff8a4c;
+  --terra-soft: #3d1d10;
+  --lime-ink: #8fe35c;
+  --lime-soft: #1b3512;
+  --sun-ink: #ffd96a;
+  --sun-soft: #3a3011;
+  --shadow: 0 10px 30px -18px rgba(0, 0, 0, .75);
+  color-scheme: dark;
+}

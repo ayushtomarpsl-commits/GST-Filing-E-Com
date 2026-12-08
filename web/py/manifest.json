@@ -1,0 +1,13 @@
+{
+  "version": "6d114e485fc4",
+  "files": [
+    "browser_entry.py",
+    "gst_autodetect.py",
+    "gst_builder.py",
+    "gst_parsers.py",
+    "gst_ext_parsers.py",
+    "gst3b_builder.py",
+    "gst_portal_rules.py",
+    "gst_processor.py"
+  ]
+}

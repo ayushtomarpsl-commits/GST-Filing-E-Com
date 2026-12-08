@@ -1,0 +1,10 @@
+# Cloudflare Pages project "gst-helper": static site in web/, API in functions/ (+ server/), D1 database for codes and logs.
+name = "gst-helper"
+pages_build_output_dir = "./web"
+compatibility_date = "2026-11-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "gst-helper-db"
+database_id = "7a0e23d7-2c95-4942-a0ca-4f0bb503fab0"
+

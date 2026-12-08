@@ -1,5 +1,52 @@
 # GST Helper for E-Commerce
 
+**Live app: https://gst-helper.pages.dev** · by Computer Hub · MIT licensed (see `LICENSE`)
+
+Turn your Amazon, Flipkart and Meesho seller tax reports into **GST portal-ready GSTR-1 and GSTR-3B JSON files**.
+The Python engine runs **inside your browser** (Pyodide), so your report files never leave your computer.
+
+## How it works (3 steps)
+
+1. **Download** your monthly reports:
+   - Amazon Seller Central: MTR B2C CSV (Tax Document Library) and GST Ready-to-File xlsx (GST Reports)
+   - Flipkart Seller Hub → Reports: GSTR return report xlsx and Sales Report xlsx
+   - Meesho Supplier Panel → Download: GST Report zip and Supplier Tax Invoice zip
+   - GST portal (optional, for GSTR-3B Table 4): GSTR-2B JSON
+2. **Drop the folder** into the app. It detects every file (zips too) and leaves out wrong-month files with a warning.
+3. **Click "Make return files"**: GSTR-1 (B2CS, B2CL, HSN, Table 13 documents), GSTR-3B, a B2CS CSV and an Excel
+   workbook to cross-check. Portal rules (state codes, tax rates, period) are checked before you upload.
+
+Always check the numbers before you file. This tool is not affiliated with GSTN and is not tax advice.
+
+## Project layout (current version)
+
+| Folder / file | What it is |
+|---|---|
+| `web/` | The static web app (HTML/CSS/JS). `web/assets/js/gst-worker.js` runs the engine with Pyodide. |
+| `web/py/` | The Python engine modules served to the browser (built by `tools/build_web.py`). |
+| `browser_entry.py` | Entry point the browser calls; `test_browser_entry.py` tests it. |
+| `functions/`, `server/licence.js` | Cloudflare Pages Functions: access codes, offer codes, run log (D1 database). |
+| `samples/synthetic/` | Fake sample reports (fake GSTIN) for testing. Never commit real reports. |
+| `tools/` | Build, deploy and test scripts. |
+
+### Run it locally
+
+```bash
+py tools/build_web.py                       # copy the engine into web/py
+npx --yes wrangler pages dev web --port 8788 # static app + API + local D1
+py test_browser_entry.py                    # engine test with the synthetic samples
+```
+
+Self-hosting: create your own Cloudflare D1 database, put its id in `wrangler.toml`, and set the secrets
+`ADMIN_KEY` and `TOKEN_SECRET` (for example in a git-ignored `.dev.vars`).
+
+---
+
+# Legacy version (Flask app)
+
+The files below this line describe the first version (`web_app.py`, `templates/`, `static/`), kept for reference.
+
+
 Point it at a folder of downloaded Amazon / Flipkart / Meesho seller tax
 reports — it auto-detects every file (zips included), consolidates them, and
 produces **ready-to-upload GSTR-1 and GSTR-3B portal JSONs** covering:
