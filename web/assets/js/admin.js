@@ -10,8 +10,8 @@
 
   var state = {
     key: '', settings: { default_days: '30' }, section: 'dashboard',
-    codes: [], promos: [], runs: [], visits: [], stats: null,
-    codeSearch: '', codeStatus: 'all', runSearch: '', runCode: '', visitSearch: '', expanded: {},
+    codes: [], promos: [], runs: [], visits: [], users: [], stats: null,
+    codeSearch: '', codeStatus: 'all', runSearch: '', runCode: '', runEmail: '', visitSearch: '', userSearch: '', expanded: {},
     loaded: {}
   };
 
@@ -56,7 +56,11 @@
   var nfIN2 = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
   function fmtNum(n) { return nfIN.format(+n || 0); }
   function money(n, dec) { return '₹' + (dec ? nfIN2 : nfIN).format(+n || 0); }
-  function period(p) { var m = /^(\d{2})(\d{4})$/.exec(p || ''); return m && +m[1] >= 1 && +m[1] <= 12 ? MON[+m[1] - 1] + ' ' + m[2] : (p || '-'); }
+  function period(p) {
+    var q = /^Q(\d{2})(\d{4})$/.exec(p || '');   // quarterly run: Q + quarter's last month
+    if (q && [3, 6, 9, 12].indexOf(+q[1]) >= 0) return MON[+q[1] - 3] + '–' + MON[+q[1] - 1] + ' ' + q[2] + ' (quarter)';
+    var m = /^(\d{2})(\d{4})$/.exec(p || ''); return m && +m[1] >= 1 && +m[1] <= 12 ? MON[+m[1] - 1] + ' ' + m[2] : (p || '-');
+  }
   function dur(ms) { if (!ms) return '-'; return ms < 60000 ? (ms / 1000).toFixed(1) + ' s' : Math.floor(ms / 60000) + ' min ' + Math.round((ms % 60000) / 1000) + ' s'; }
   function plural(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
   function jsonArr(s) { try { var v = JSON.parse(s); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
@@ -228,6 +232,7 @@
     { id: 'dashboard', label: 'Dashboard', icon: 'squares-four', load: loadDashboard },
     { id: 'codes', label: 'Access codes', icon: 'key', load: loadCodes },
     { id: 'promos', label: 'Offer codes', icon: 'ticket', load: loadPromos },
+    { id: 'users', label: 'Users', icon: 'user-list', load: loadUsers },
     { id: 'runs', label: 'Runs', icon: 'play-circle', load: loadRuns },
     { id: 'visits', label: 'Visitors', icon: 'users', load: loadVisits },
     { id: 'settings', label: 'Settings', icon: 'gear-six', load: loadSettings }
@@ -259,7 +264,7 @@
   }
   function signOut(msg) {
     forgetKey(); state.key = ''; state.loaded = {}; state.expanded = {};
-    ['dashboard', 'codes', 'promos', 'runs', 'visits', 'settings'].forEach(function (s) { clear($('#sec-' + s)); });
+    ['dashboard', 'codes', 'promos', 'users', 'runs', 'visits', 'settings'].forEach(function (s) { clear($('#sec-' + s)); });
     $('#keyInput').value = '';
     showLogin(msg || '');
   }
@@ -527,7 +532,7 @@
         confirmBox('End ' + c.code + ' now?', 'Access for ' + c.client + ' stops right away. This cannot be undone, but you can add days later.', 'End now', true)
           .then(function (y) { if (y) act('end', { code: c.code }, c.code + ' ended'); });
       }, '', { 'data-act': 'end', disabled: s.key === 'expired' || s.key === 'blocked' ? true : null }),
-      btn('Runs', 'play-circle', function () { state.runCode = c.code; state.runSearch = ''; show('runs'); }, '', { 'data-act': 'runs' }),
+      btn('Runs', 'play-circle', function () { state.runCode = c.code; state.runEmail = ''; state.runSearch = ''; show('runs'); }, '', { 'data-act': 'runs' }),
       btn('Copy code', 'copy', function () { copyText(c.code, 'Code copied'); }, '', { 'data-act': 'copy' }),
       btn('Delete', 'trash', function () {
         confirmBox('Delete ' + c.code + '?', 'The code and its GSTIN list are removed for good. Past runs stay in the Runs list.', 'Delete', true)
@@ -686,7 +691,8 @@
     sec.appendChild(sectionHead('Runs', 'Every time a client made return files. Newest first.', function () { loadRuns(); }));
     var card = h('div', { class: 'card' }, loadingBox()); sec.appendChild(card);
     state.runCard = card;
-    api('runs?' + (state.runCode ? 'code=' + encodeURIComponent(state.runCode) : 'limit=500')).then(function (d) {
+    api('runs?' + (state.runCode ? 'code=' + encodeURIComponent(state.runCode)
+      : state.runEmail ? 'email=' + encodeURIComponent(state.runEmail) : 'limit=500')).then(function (d) {
       state.runs = d.runs || []; if (state.section === 'runs') renderRuns();
     }, function (e) { clear(card); fail(e); });
   }
@@ -695,11 +701,11 @@
   }
   function visibleRuns() {
     var q = state.runSearch.trim().toLowerCase();
-    return state.runs.filter(function (r) { return !q || [r.client, r.code, r.gstin].join(' ').toLowerCase().indexOf(q) >= 0; });
+    return state.runs.filter(function (r) { return !q || [r.client, r.code, r.gstin, r.user_name, r.user_email].join(' ').toLowerCase().indexOf(q) >= 0; });
   }
   function renderRuns() {
     var card = clear(state.runCard);
-    var search = input({ type: 'search', placeholder: 'Client, code or GSTIN', value: state.runSearch, 'aria-label': 'Search runs', id: 'runSearch' });
+    var search = input({ type: 'search', placeholder: 'Client, user, code or GSTIN', value: state.runSearch, 'aria-label': 'Search runs', id: 'runSearch' });
     var count = h('span', { class: 'count' });
     var holder = h('div');
     var spacer = h('div', { class: 'spacer' });
@@ -709,12 +715,18 @@
         h('button', { type: 'button', 'aria-label': 'Show runs of all codes', 'data-act': 'clear-code', text: '×', onclick: function () { state.runCode = ''; loadRuns(); } })
       ]));
     }
+    if (state.runEmail) {
+      spacer.appendChild(h('span', { class: 'chip-filter' }, [
+        'User ' + state.runEmail,
+        h('button', { type: 'button', 'aria-label': 'Show runs of all users', 'data-act': 'clear-email', text: '×', onclick: function () { state.runEmail = ''; loadRuns(); } })
+      ]));
+    }
     spacer.appendChild(count);
     spacer.appendChild(h('button', { class: 'btn btn-quiet btn-sm', type: 'button', 'data-act': 'csv', onclick: function () {
       var rows = visibleRuns().map(function (r) {
-        return [isoIST(r.ts), r.client, r.code, r.period, r.gstin, r.status, r.files_count, r.taxable, r.tax, r.warnings, r.errors, r.duration_ms ? Math.round(r.duration_ms / 100) / 10 : '', r.country, r.error_text];
+        return [isoIST(r.ts), r.client, r.code, r.user_name, r.user_email, r.period, r.gstin, r.status, r.files_count, r.taxable, r.tax, r.warnings, r.errors, r.duration_ms ? Math.round(r.duration_ms / 100) / 10 : '', r.country, r.error_text];
       });
-      csvDownload('gst-helper-runs.csv', ['Time (IST)', 'Client', 'Code', 'Period', 'GSTIN', 'Status', 'Files', 'Taxable', 'Tax', 'Warnings', 'Errors', 'Seconds', 'Country', 'Error'], rows);
+      csvDownload('gst-helper-runs.csv', ['Time (IST)', 'Client', 'Code', 'User', 'Email', 'Period', 'GSTIN', 'Status', 'Files', 'Taxable', 'Tax', 'Warnings', 'Errors', 'Seconds', 'Country', 'Error'], rows);
     } }, [icon('download-simple', true), 'Download CSV']));
     card.appendChild(h('div', { class: 'card-title' }, h('h2', { text: 'Run log' })));
     card.appendChild(h('div', { class: 'toolbar' }, [field('Search', search), spacer]));
@@ -723,11 +735,12 @@
       var rows = visibleRuns();
       count.textContent = rows.length + ' runs';
       clear(holder);
-      if (!state.runs.length) { holder.appendChild(h('p', { class: 'empty', text: state.runCode ? 'No runs yet for this code.' : 'No runs yet' })); return; }
+      if (!state.runs.length) { holder.appendChild(h('p', { class: 'empty', text: state.runCode ? 'No runs yet for this code.' : state.runEmail ? 'No runs yet for this user.' : 'No runs yet' })); return; }
       if (!rows.length) { holder.appendChild(h('p', { class: 'empty', text: 'No runs match.' })); return; }
       holder.appendChild(table([
         { label: 'Time', render: function (r) { return fmtTime(r.ts); } },
         { label: 'Client', render: function (r) { return [h('b', { text: r.client || '-' }), h('span', { class: 'sub mono', text: r.code || '' })]; } },
+        { label: 'User', render: function (r) { return r.user_email ? [h('b', { text: r.user_name || '-' }), h('span', { class: 'sub', text: r.user_email })] : '-'; } },
         { label: 'Period', render: function (r) { return period(r.period); } },
         { label: 'GSTIN', render: function (r) { return r.gstin || '-'; } },
         { label: 'Status', render: function (r) { var s = runStatus(r.status); return pill(s.l, s.k); } },
@@ -805,6 +818,80 @@
         ], rows));
       }
       search.addEventListener('input', function () { state.visitSearch = search.value; draw(); });
+      draw();
+    }, function (e) { clear(card); fail(e); });
+  }
+
+  // ================================================================ USERS
+  // People who typed their name + email once in the app (not verified), with what each one did.
+  function loadUsers() {
+    var sec = clear($('#sec-users'));
+    sec.appendChild(sectionHead('Users', 'Everyone who entered a name and email in the app, and how much they use it. Most recent first.', loadUsers));
+    var card = h('div', { class: 'card' }, loadingBox()); sec.appendChild(card);
+    api('users').then(function (d) {
+      state.users = d.users || [];
+      if (state.section !== 'users') return;
+      clear(card);
+      var search = input({ type: 'search', placeholder: 'Name, email, code, client or GSTIN', value: state.userSearch, 'aria-label': 'Search users', id: 'userSearch' });
+      var count = h('span', { class: 'count' });
+      var holder = h('div');
+      function list(s) { return String(s || '').split(',').filter(Boolean); }
+      function vis() {
+        var q = state.userSearch.trim().toLowerCase();
+        return state.users.filter(function (u) { return !q || [u.name, u.email, u.codes, u.code, u.client, u.gstins, u.city, u.country].join(' ').toLowerCase().indexOf(q) >= 0; });
+      }
+      var total = state.users.length, active = state.users.filter(function (u) { return (u.runs_total || 0) > 0; }).length;
+      var repeat = state.users.filter(function (u) { return (u.runs_ok || 0) > 1; }).length;
+      card.appendChild(h('div', { class: 'card-title' }, h('h2', { text: 'User list' })));
+      card.appendChild(h('p', { class: 'muted', text: plural(total, 'user') + ' · ' + active + ' made return files · ' + repeat + ' came back more than once' }));
+      card.appendChild(h('div', { class: 'toolbar' }, [field('Search', search), h('div', { class: 'spacer' }, [count,
+        h('button', { class: 'btn btn-quiet btn-sm', type: 'button', 'data-act': 'csv', onclick: function () {
+          csvDownload('gst-helper-users.csv', ['Name', 'Email', 'Runs', 'Ok runs', 'Failed runs', 'GSTINs', 'Periods', 'Codes', 'Computers', 'Tax in ok runs', 'First seen (IST)', 'Last run (IST)', 'Last code', 'Client', 'City', 'Country'],
+            vis().map(function (u) {
+              return [u.name, u.email, u.runs_total || 0, u.runs_ok || 0, u.runs_failed || 0, list(u.gstins).join(' '), u.periods || 0, list(u.codes).join(' '),
+                u.devices || 0, u.tax_ok || 0, isoIST(u.created_at), u.last_run ? isoIST(u.last_run) : '', u.code, u.client, u.city, u.country];
+            }));
+        } }, [icon('download-simple', true), 'Download CSV'])])]));
+      card.appendChild(holder);
+      function draw() {
+        var rows = vis(); count.textContent = plural(rows.length, 'user'); clear(holder);
+        if (!state.users.length) { holder.appendChild(h('p', { class: 'empty', text: 'No users yet. People are asked for their name and email the first time they unlock or make return files.' })); return; }
+        if (!rows.length) { holder.appendChild(h('p', { class: 'empty', text: 'No users match.' })); return; }
+        holder.appendChild(table([
+          { label: 'User', render: function (u) { return [h('b', { text: u.name || '-' }), h('span', { class: 'sub', text: u.email })]; } },
+          { label: 'Runs', num: true, render: function (u) { return fmtNum(u.runs_total || 0); } },
+          { label: 'Ok / failed', num: true, render: function (u) { return (u.runs_ok || 0) + ' / ' + (u.runs_failed || 0); } },
+          { label: 'GSTINs', num: true, render: function (u) { return fmtNum(u.gstins_n || 0); } },
+          { label: 'Codes', render: function (u) { var c = list(u.codes); return c.length ? h('span', { class: 'mono', title: c.join(', '), text: c.slice(0, 3).join(', ') + (c.length > 3 ? ' +' + (c.length - 3) : '') }) : (u.code ? h('span', { class: 'mono', text: u.code }) : '-'); } },
+          { label: 'Client', render: function (u) { return u.client || '-'; } },
+          { label: 'Last run', render: function (u) { return u.last_run ? fmtTime(u.last_run) : pill('No runs yet', 'warn'); } },
+          { label: 'First seen', render: function (u) { return fmtDay(u.created_at); } },
+          { label: 'Where', render: function (u) { return u.country ? (u.city ? u.city + ', ' : '') + u.country : '-'; } }
+        ], rows, { detail: userDetail, rowId: function (u) { return 'user' + u.email; } }));
+      }
+      function userDetail(u) {
+        var facts = [
+          ['Email', u.email], ['Runs', (u.runs_total || 0) + ' (' + (u.runs_ok || 0) + ' ok, ' + (u.runs_failed || 0) + ' failed)'],
+          ['Return periods', fmtNum(u.periods || 0)], ['Computers', fmtNum(u.devices || 0)],
+          ['Tax in ok runs', money(u.tax_ok || 0, true)], ['GSTINs', list(u.gstins).join(', ') || '-'],
+          ['Codes used', list(u.codes).join(', ') || u.code || '-'],
+          ['First seen', fmtTime(u.created_at)], ['First run', u.first_run ? fmtTime(u.first_run) : '-'], ['Last active', fmtTime(Math.max(u.last_seen || 0, u.last_run || 0))]
+        ];
+        return h('div', null, [
+          h('dl', { class: 'facts' }, [].concat.apply([], facts.map(function (f) { return [h('dt', { text: f[0] }), h('dd', { text: String(f[1]) })]; }))),
+          h('div', { class: 'row-actions' }, [
+            h('button', { class: 'btn btn-quiet btn-sm', type: 'button', 'data-act': 'user-runs', onclick: function () { state.runEmail = u.email; state.runCode = ''; state.runSearch = ''; show('runs'); } }, [icon('play-circle', true), 'Show runs']),
+            h('button', { class: 'btn btn-quiet btn-sm', type: 'button', 'data-act': 'copy-email', onclick: function () { copyText(u.email, 'Email copied'); } }, [icon('copy', true), 'Copy email']),
+            h('button', { class: 'btn btn-danger btn-sm', type: 'button', 'data-act': 'user-delete', onclick: function () {
+              confirmBox('Delete this user?', 'Removes ' + u.name + ' (' + u.email + ') from the user list. Their past runs stay in the run log with this name and email. They will be asked for their details again next time.', 'Delete', true).then(function (yes) {
+                if (!yes) return;
+                api('user-delete', { email: u.email }).then(function () { toast('User deleted'); loadUsers(); }, fail);
+              });
+            } }, [icon('trash', true), 'Delete'])
+          ])
+        ]);
+      }
+      search.addEventListener('input', function () { state.userSearch = search.value; draw(); });
       draw();
     }, function (e) { clear(card); fail(e); });
   }

@@ -18,7 +18,8 @@
   <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
   <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/bold/style.css">
   <link rel="stylesheet" href="assets/css/tokens.css?v=2">
-  <link rel="stylesheet" href="assets/css/app.css?v=5">
+<link rel="stylesheet" href="assets/css/support.css?v=1">
+  <link rel="stylesheet" href="assets/css/app.css?v=8">
 </head>
 <body>
 <div class="shell">
@@ -67,8 +68,14 @@
     <section class="view" id="viewUpload" aria-labelledby="uploadTitle">
       <div class="topbar card">
         <div class="field field-period">
-          <label class="field-label" for="period">Return period</label>
-          <span class="field-input"><button class="period-btn" type="button" id="periodBtn" aria-label="Pick the return month" aria-haspopup="dialog" aria-expanded="false" aria-controls="periodPop"><i class="ph ph-calendar-blank" aria-hidden="true"></i></button><input id="period" type="text" inputmode="numeric" maxlength="6" pattern="\d{6}" placeholder="Auto (MMYYYY)" autocomplete="off"></span>
+          <div class="field-label-row">
+            <label class="field-label" for="period" id="periodLabel">Return period</label>
+            <div class="freq" role="radiogroup" aria-label="How often you file GST returns">
+              <button type="button" role="radio" data-freq="monthly" aria-checked="true" title="Monthly return">Month</button>
+              <button type="button" role="radio" data-freq="quarterly" aria-checked="false" title="Quarterly return (QRMP scheme)">Quarter</button>
+            </div>
+          </div>
+          <span class="field-input"><button class="period-btn" type="button" id="periodBtn" aria-label="Pick the return month" aria-haspopup="dialog" aria-expanded="false" aria-controls="periodPop"><i class="ph ph-calendar-blank" aria-hidden="true"></i></button><input id="period" type="text" inputmode="numeric" maxlength="6" pattern="\d{6}" placeholder="Auto (MMYYYY)" autocomplete="off"><button type="button" class="period-q" id="periodQ" aria-haspopup="dialog" aria-controls="periodPop" hidden>Auto-detect quarter</button></span>
           <div class="period-pop" id="periodPop" role="dialog" aria-label="Pick the return month" hidden>
             <div class="pp-head">
               <button type="button" class="pp-nav" id="ppPrev" aria-label="Previous year"><i class="ph-bold ph-caret-left" aria-hidden="true"></i></button>
@@ -91,7 +98,7 @@
 
       <div class="page-head">
         <h1 id="uploadTitle">New return</h1>
-        <p>Pick the folder with this month's marketplace reports. I find every file, check it and build the GST portal files.</p>
+        <p id="uploadLead">Pick the folder with this month's marketplace reports. I find every file, check it and build the GST portal files.</p>
       </div>
 
       <div class="bento bento-upload">
@@ -141,6 +148,7 @@
             <p class="stat-sub" id="engineLabel">Preparing the GST engine in your browser…</p>
             <div class="meter" aria-hidden="true"><span id="engineMeter"></span></div>
             <p class="access-meta"><span id="licClient"></span><span id="licLeft"></span></p>
+            <p class="access-user" id="licUser" hidden><i class="ph ph-user-circle" aria-hidden="true"></i><span id="licUserText"></span><button type="button" class="pp-link" id="licUserEdit">Change</button></p>
           </div>
         </div>
 
@@ -148,7 +156,7 @@
         <div class="card stat-card">
           <div class="card-top"><span class="kicker">Privacy</span><i class="ph ph-lock-key" aria-hidden="true"></i></div>
           <p class="stat-big">Files stay here</p>
-          <p class="stat-sub">Reports are read on this computer and never uploaded. Only a short summary of each run (period, GSTIN, totals) is saved to your account.</p>
+          <p class="stat-sub">Reports are read on this computer and never uploaded. Only your name and email and a short summary of each run (period, GSTIN, totals) are saved to your account.</p>
         </div>
 
         <!-- Output -->
@@ -232,7 +240,7 @@
       <div class="bento bento-results">
         <div class="card card-pine total-card">
           <div class="drop-dots" aria-hidden="true"></div>
-          <span class="kicker">Total tax this month</span>
+          <span class="kicker" id="totTaxKicker">Total tax this month</span>
           <p class="total-big" id="totTax">0</p>
           <p class="total-sub">on taxable value <b id="totTaxable">0</b></p>
           <div class="split-bar" id="splitBar" aria-hidden="true"></div>
@@ -277,6 +285,25 @@
   </main>
 </div>
 
-<script src="assets/js/app.js?v=4"></script>
-</body>
+<!-- One-time profile: name + email (no password, no email check) -->
+<dialog class="profile-dlg" id="profileDlg" aria-labelledby="profileTitle" aria-describedby="profileLead">
+  <form id="profileForm" novalidate>
+    <span class="kicker">One time only</span>
+    <h2 id="profileTitle">Your details</h2>
+    <p class="profile-lead" id="profileLead">Tell us who is using GST Helper. No password and no email check. We only use this to know who uses the app and to help you if something goes wrong.</p>
+    <label class="pf-field"><span>Your name</span><input id="pfName" type="text" autocomplete="name" maxlength="60" required></label>
+    <label class="pf-field"><span>Email</span><input id="pfEmail" type="email" autocomplete="email" maxlength="120" spellcheck="false" required></label>
+    <p class="access-msg" id="pfMsg" role="status"></p>
+    <div class="pf-actions">
+      <button type="button" class="btn btn-quiet btn-sm" id="pfCancel">Not now</button>
+      <button type="submit" class="btn btn-brass btn-sm" id="pfSave">Save and continue</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="assets/js/app.js?v=6"></script>
+<a class="support-fab" href="https://ig.me/m/computer__hub" target="_blank" rel="noopener" aria-label="Need support? Send us a DM on Instagram">
+  <span class="sf-label"><b>Need help?</b><span>Support or a problem? DM us</span></span>
+  <span class="sf-icon"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7z"/></svg></span>
+</a></body>
 </html>

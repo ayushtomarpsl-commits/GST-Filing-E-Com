@@ -20,6 +20,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/css/tokens.css?v=2">
+<link rel="stylesheet" href="assets/css/support.css?v=1">
 <link rel="stylesheet" href="assets/css/help.css?v=2">
 </head>
 <body>
@@ -204,7 +205,7 @@
         <div class="card">
           <ol class="big-steps">
             <li><strong>Choose your folder.</strong> In the app, click <strong>Choose folder</strong> and pick the folder from Step 2, or drag the folder onto the green box. The app lists the files it found. To pick single files, click <strong>Choose files</strong>.</li>
-            <li><strong>Type the month (optional).</strong> In the <strong>Return period</strong> box, use MMYYYY, like 062026 for June 2026. Or leave it blank. The app finds the month itself.</li>
+            <li><strong>Type the month (optional).</strong> In the <strong>Return period</strong> box, use MMYYYY, like 062026 for June 2026. Or leave it blank. The app finds the month itself. If you file quarterly, click <strong>Quarter</strong> first (see the question "I file quarterly (QRMP)" below).</li>
             <li><strong>Click Make return files.</strong> The results appear in a few seconds. The very first time, the app downloads its engine once (about 30 MB), so give it 15 to 30 seconds.</li>
           </ol>
         </div>
@@ -212,7 +213,7 @@
         <div class="card card-pine privacy">
           <p class="kicker">Private by design</p>
           <h3>Your files never leave your computer</h3>
-          <p>The browser reads the folder you pick and does all the work on your own computer. Your report files are never uploaded. Only a short summary of each run (period, GSTIN, file names, totals) is saved to your access code, so we can help if something goes wrong.</p>
+          <p>The browser reads the folder you pick and does all the work on your own computer. Your report files are never uploaded. Only the name and email you type once, and a short summary of each run (period, GSTIN, file names, totals), are saved to your access code, so we can help if something goes wrong.</p>
         </div>
       </div>
 
@@ -335,9 +336,19 @@
 
       <div class="faq">
         <details class="faq-item">
+          <summary>I file quarterly (QRMP). Can the app make a quarterly return?</summary>
+          <div class="faq-body">
+            <p>Yes. Next to <strong>Return period</strong>, click <strong>Quarter</strong>, then pick the quarter (for example Apr&ndash;Jun 2026), or leave it on auto-detect.</p>
+            <p>Put the reports for <strong>all three months</strong> in the folder: one Amazon, Flipkart and Meesho report for each month, plus the <strong>quarterly GSTR-2B</strong> (on the GST portal, pick the quarter's last month, for example June). The app adds the three months together and makes one quarterly GSTR-1 and one GSTR-3B.</p>
+            <p>If a month is missing for a platform, you get a yellow warning that names the month. A monthly GSTR-2B for month 1 or 2 is left out, so your ITC is not counted twice.</p>
+            <p>The results also show <strong>month-wise tax</strong>. Under QRMP you pay tax for month 1 and 2 with PMT-06 by the 25th of the next month. GSTR-3B for the quarter then settles the rest.</p>
+            <p>Upload a quarterly return only if you have opted for quarterly filing on the GST portal for that quarter.</p>
+          </div>
+        </details>
+        <details class="faq-item">
           <summary>The app excluded my file and said "wrong month"</summary>
           <div class="faq-body">
-            <p>That file belongs to a different month. The app keeps one month per run, so your JSON stays clean.</p>
+            <p>That file belongs to a different month. The app keeps one month per run (or one quarter, in Quarter mode), so your JSON stays clean.</p>
             <p>Move files from other months to another folder, then process again. Check the File scan table to see which file was excluded.</p>
           </div>
         </details>
@@ -366,7 +377,7 @@
         <details class="faq-item">
           <summary>Is my data safe?</summary>
           <div class="faq-body">
-            <p>Yes. Your reports are processed in your browser, on your own computer. The report files are never uploaded and never leave your machine. For your account we keep only a short summary of each run: the month, the seller GSTIN, file names and sizes, the totals, and any warnings. We also count page visits.</p>
+            <p>Yes. Your reports are processed in your browser, on your own computer. The report files are never uploaded and never leave your machine. For your account we keep only the name and email you type once (no password, no email check), and a short summary of each run: the month, the seller GSTIN, file names and sizes, the totals, and any warnings. We also count page visits.</p>
           </div>
         </details>
         <details class="faq-item">
@@ -432,5 +443,8 @@
   if (box && window.matchMedia('(max-width: 959px)').matches) box.open = false;
 })();
 </script>
-</body>
+<a class="support-fab" href="https://ig.me/m/computer__hub" target="_blank" rel="noopener" aria-label="Need support? Send us a DM on Instagram">
+  <span class="sf-label"><b>Need help?</b><span>Support or a problem? DM us</span></span>
+  <span class="sf-icon"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7z"/></svg></span>
+</a></body>
 </html>

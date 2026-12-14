@@ -1,7 +1,7 @@
-r"""Create a synthetic month (June 2026) of FAKE e-commerce reports.
+r"""Create a synthetic month (June 2026) and quarter (Apr-Jun 2026) of FAKE e-commerce reports.
 
 No real data: seller GSTIN, invoice numbers and amounts are invented. Output goes to
-samples/synthetic/ and is recognised by gst_autodetect and processed by gst_builder.
+samples/synthetic/ (one month) and samples/synthetic_quarter/ (three months), and is recognised by gst_autodetect and processed by gst_builder.
 
 Run:  py samples\make_synthetic.py
 """
@@ -16,6 +16,8 @@ import pandas as pd
 
 SELLER = "27AAPFU0939F1ZV"          # fake, Maharashtra
 OUT = Path(__file__).resolve().parent / "synthetic"
+OUT_Q = Path(__file__).resolve().parent / "synthetic_quarter"
+MONTH_NAMES = {4: "April", 5: "May", 6: "June"}
 
 # (state, rate %, taxable value) - a few states and rates
 SALES = [
@@ -31,14 +33,14 @@ def _tax_split(state: str, rate: float, txval: float):
     return tax, 0.0, 0.0
 
 
-def amazon_mtr() -> bytes:
+def amazon_mtr(month: int = 6, n0: int = 0) -> bytes:
     rows = []
     for i, (state, rate, tv) in enumerate(SALES, start=1):
         ig, cg, sg = _tax_split(state, rate, tv)
         intra = state == "Maharashtra"
         rows.append({
-            "Seller Gstin": SELLER, "Invoice Number": f"AMZ26-{i:05d}",
-            "Invoice Date": f"2026-06-{i + 2:02d}", "Transaction Type": "Shipment",
+            "Seller Gstin": SELLER, "Invoice Number": f"AMZ26-{n0 + i:05d}",
+            "Invoice Date": f"2026-{month:02d}-{i + 2:02d}", "Transaction Type": "Shipment",
             "Order Id": f"402-000000{i}-1000001", "Quantity": 1,
             "Ship To State": state.upper(), "Bill From State": "MAHARASHTRA",
             "Hsn/sac": "61091000", "Tax Exclusive Gross": tv,
@@ -54,14 +56,14 @@ def amazon_mtr() -> bytes:
     return pd.DataFrame(rows).to_csv(index=False).encode("utf-8")
 
 
-def flipkart_sales() -> bytes:
+def flipkart_sales(month: int = 6, n0: int = 0) -> bytes:
     sr_rows = []
     for i, (state, rate, tv) in enumerate(SALES[:5], start=1):
         ig, cg, sg = _tax_split(state, rate, tv)
         intra = state == "Maharashtra"
         sr_rows.append({
             "Seller GSTIN": SELLER, "Event Type": "Sale", "Order ID": f"OD11000000{i:03d}",
-            "Buyer Invoice ID": f"FKMH26{i:06d}", "Buyer Invoice Date": f"2026-06-{i + 5:02d}",
+            "Buyer Invoice ID": f"FKMH26{n0 + i:06d}", "Buyer Invoice Date": f"2026-{month:02d}-{i + 5:02d}",
             "HSN Code": "62034200", "Item Quantity": 1,
             "Final Invoice Amount (Price after discount+Shipping Charges)": round(tv + ig + cg + sg, 2),
             "Taxable Value (Final Invoice Amount -Taxes)": tv,
@@ -71,14 +73,14 @@ def flipkart_sales() -> bytes:
             "Customer's Delivery State": state,
         })
     ret = dict(sr_rows[2])
-    ret.update({"Event Type": "Return", "Buyer Invoice ID": "FKMH26900001",
+    ret.update({"Event Type": "Return", "Buyer Invoice ID": f"FKMH26{900001 + n0 // 5:06d}",
                 "Taxable Value (Final Invoice Amount -Taxes)": -1000.0, "IGST Amount": -180.0,
                 "Item Quantity": 1,
                 "Final Invoice Amount (Price after discount+Shipping Charges)": -1180.0})
     sr_rows.append(ret)
     cb_rows = [{
         "Order ID": "OD11000000002", "Document Type": "Credit Note",
-        "Credit Note ID/ Debit Note ID": "FKCN26000001", "Customer's Delivery State": "Karnataka",
+        "Credit Note ID/ Debit Note ID": f"FKCN26{1 + n0 // 5:06d}", "Customer's Delivery State": "Karnataka",
         "IGST Rate": 12, "CGST Rate": 0.0, "SGST Rate (or UTGST as applicable)": 0.0,
         "Taxable Value": 100.0, "IGST Amount": 12.0, "CGST Amount": 0.0,
         "SGST Amount (Or UTGST as applicable)": 0.0,
@@ -90,7 +92,7 @@ def flipkart_sales() -> bytes:
     return buf.getvalue()
 
 
-def _meesho_df(sign: int, sub_prefix: str) -> pd.DataFrame:
+def _meesho_df(sign: int, sub_prefix: str, month: int = 6) -> pd.DataFrame:
     rows = []
     data = [("Uttar Pradesh", 5, 800.0), ("Maharashtra", 5, 600.0), ("Rajasthan", 12, 1500.0),
             ("West Bengal", 5, 700.0)]
@@ -103,7 +105,7 @@ def _meesho_df(sign: int, sub_prefix: str) -> pd.DataFrame:
             "sub_order_num": f"{sub_prefix}{i:04d}_1", "end_customer_state_new": state,
             "hsn_code": "61091000", "quantity": 1, "gst_rate": rate,
             "total_taxable_sale_value": tv, "tax_amount": round(tv * rate / 100, 2),
-            "financial_year": "2026-2027", "month_number": 6,
+            "financial_year": "2026-2027", "month_number": month,
         })
     return pd.DataFrame(rows)
 
@@ -116,11 +118,11 @@ def _xlsx(df: pd.DataFrame, sheet="Sheet1") -> bytes:
     return buf.getvalue()
 
 
-def meesho_zip() -> bytes:
+def meesho_zip(month: int = 6) -> bytes:
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
-        zf.writestr("tcs_sales.xlsx", _xlsx(_meesho_df(1, "SO")))
-        zf.writestr("tcs_sales_return.xlsx", _xlsx(_meesho_df(-1, "RT")))
+        zf.writestr("tcs_sales.xlsx", _xlsx(_meesho_df(1, "SO", month)))
+        zf.writestr("tcs_sales_return.xlsx", _xlsx(_meesho_df(-1, "RT", month)))
     return buf.getvalue()
 
 
@@ -142,5 +144,19 @@ def make(out: Path = OUT) -> Path:
     return out
 
 
+def make_quarter(out: Path = OUT_Q) -> Path:
+    """Apr, May, Jun 2026 reports + the quarterly GSTR-2B (period 062026).
+    Invoice numbers continue from month to month, as on a real quarter."""
+    out.mkdir(parents=True, exist_ok=True)
+    for k, month in enumerate((4, 5, 6)):
+        name = MONTH_NAMES[month]
+        (out / f"amazon_MTR_B2C_{name}-2026.csv").write_bytes(amazon_mtr(month, 6 * k))
+        (out / f"flipkart_Sales_Report_{name}-2026.xlsx").write_bytes(flipkart_sales(month, 5 * k))
+        (out / f"gst_9999999_{month}_2026.zip").write_bytes(meesho_zip(month))
+    (out / "GSTR2B_062026.json").write_bytes(gstr2b())
+    return out
+
+
 if __name__ == "__main__":
     print("Wrote", make())
+    print("Wrote", make_quarter())

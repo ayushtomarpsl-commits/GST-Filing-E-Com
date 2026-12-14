@@ -72,8 +72,54 @@
     accessMsg(text || "Enter the code you got to make return files.", isError);
     updateRun();
   }
+  /* One-time profile: name + email typed once (no password, no email check), so the admin can see who
+     uses the app. Kept in localStorage "gst-profile", saved on the server and sent with every run. */
+  var profileThen = null;
+  function getProfile() {
+    try { var p = JSON.parse(load("gst-profile") || "null"); return p && p.name && p.email ? p : null; } catch (e) { return null; }
+  }
+  function showProfileLine() {
+    var p = getProfile(); $("licUser").hidden = !p;
+    if (p) { $("licUserText").textContent = p.name + " · " + p.email; $("licUserText").title = p.name + " · " + p.email; }
+  }
+  function pfMsg(text, isError) { var m = $("pfMsg"); m.textContent = text || ""; m.classList.toggle("is-error", !!isError); }
+  function askProfile(then, msg) {
+    var dlg = $("profileDlg"), p = getProfile() || {};
+    profileThen = then || null;
+    $("pfName").value = p.name || ""; $("pfEmail").value = p.email || "";
+    pfMsg(msg || "", !!msg);
+    if (!dlg.open) { if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", ""); }
+    setTimeout(function () { (p.name ? $("pfEmail") : $("pfName")).focus(); }, 0);
+  }
+  function closeProfile() {
+    var dlg = $("profileDlg"); profileThen = null;
+    if (dlg.open) { if (dlg.close) dlg.close(); else dlg.removeAttribute("open"); }
+  }
+  $("profileDlg").addEventListener("cancel", function () { profileThen = null; });
+  $("pfCancel").addEventListener("click", closeProfile);
+  $("licUserEdit").addEventListener("click", function () { askProfile(null); });
+  $("profileForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var name = $("pfName").value.trim().replace(/\s+/g, " "), email = $("pfEmail").value.trim().toLowerCase();
+    if (name.length < 2) { pfMsg("Enter your name.", true); $("pfName").focus(); return; }
+    if (!/^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/.test(email)) { pfMsg("Enter a valid email address, like name@gmail.com.", true); $("pfEmail").focus(); return; }
+    var save = $("pfSave"); save.disabled = true; pfMsg("Saving…");
+    api("profile", { token: load("gst-token"), deviceId: deviceId, profile: { name: name, email: email } }).then(function (j) {
+      save.disabled = false;
+      if (!j.ok) {
+        if (lostAccess(j)) { closeProfile(); return; }
+        pfMsg(j.error || "Could not save. Please try again.", true); return;
+      }
+      store("gst-profile", JSON.stringify({ name: j.name, email: j.email }));
+      showProfileLine();
+      var then = profileThen; closeProfile();
+      if (then) then();
+    }).catch(function () { save.disabled = false; pfMsg("Could not reach the server. Check your internet and try again.", true); });
+  });
+
   function showLicence(info) {
     licence = info;
+    showProfileLine();
     if (info.token) store("gst-token", info.token);
     $("accessForm").hidden = true; $("accessOn").hidden = false;
     $("accessKicker").textContent = "Access"; $("accessIcon").className = "ph ph-check-circle";
@@ -125,6 +171,7 @@
       if (!j.ok) { accessMsg(j.error || "That code did not work.", true); return; }
       $("accessCode").value = "";
       showLicence(j); startEngine();
+      if (!getProfile()) askProfile(null);
     }).catch(function () { $("accessBtn").disabled = false; accessMsg("Could not reach the server. Check your internet and try again.", true); });
   });
 
@@ -196,7 +243,7 @@
     var notes = r.guidance || [];
     var t = r.totals || {};
     return {
-      ok: true, period: r.period || "", gstin: r.seller_gstin || "",
+      ok: true, period: (r.frequency === "quarterly" ? "Q" : "") + (r.period || ""), gstin: r.seller_gstin || "",
       filesCount: entries.length,
       files: entries.map(function (e) { return { name: String(e.name || "").slice(-120), size: (run && run.sizes[e.name]) || null, platform: e.platform || "", kind: e.kind || "", status: e.status || "" }; }),
       platforms: (r.platforms || []).map(function (p) { return { name: p.name, status: p.status, records: p.records, taxable: p.taxable, tax: p.tax }; }),
@@ -298,38 +345,69 @@
   var period = $("period");
   period.addEventListener("input", function () { period.value = period.value.replace(/\D/g, "").slice(0, 6); });
 
-  /* Month picker for the return period (fills MMYYYY; typing still works). */
-  (function () {
+  /* Return period: Monthly (MMYYYY, typing still works) or Quarterly (QRMP).
+     Quarterly keeps the quarter's last month (e.g. 062026 = Apr-Jun 2026) and
+     sends "Q" + that month to the engine ("Q" alone = auto-detect). */
+  var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  var freq = load("gst-freq") === "quarterly" ? "quarterly" : "monthly";
+  var qEnd = "";   // quarter's last month MMYYYY, "" = auto-detect
+  function quarterText(end) {
+    var m = +end.slice(0, 2), y = +end.slice(2), fy = m >= 4 ? y : y - 1;
+    return MONTHS[m - 3] + "–" + MONTHS[m - 1] + " " + y + " (Q" + ({ 6: 1, 9: 2, 12: 3, 3: 4 })[m] + " FY " + fy + "-" + String(fy + 1).slice(2) + ")";
+  }
+  function periodRequest() { return freq === "quarterly" ? "Q" + qEnd : period.value.trim(); }
+  var periodUI = (function () {
     var btn = $("periodBtn"), pop = $("periodPop"), grid = $("ppGrid"), yearEl = $("ppYear");
-    var prev = $("ppPrev"), next = $("ppNext");
-    if (!btn || !pop) return;
-    var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    var prev = $("ppPrev"), next = $("ppNext"), qBtn = $("periodQ");
+    if (!btn || !pop) return { refresh: function () {} };
     var FIRST_YEAR = 2017; // GST started in July 2017
     var now = new Date(), thisYear = now.getFullYear(), thisMonth = now.getMonth() + 1;
     var shownYear = thisYear;
     function current() {
-      var v = period.value;
+      var v = freq === "quarterly" ? qEnd : period.value;
       return /^(0[1-9]|1[0-2])20\d{2}$/.test(v) ? { m: +v.slice(0, 2), y: +v.slice(2) } : null;
     }
     function pad(m) { return (m < 10 ? "0" : "") + m; }
     function draw() {
-      var cur = current();
+      var cur = current(), q = freq === "quarterly";
       yearEl.textContent = String(shownYear);
       prev.disabled = shownYear <= FIRST_YEAR;
       next.disabled = shownYear >= thisYear;
       grid.textContent = "";
-      MONTHS.forEach(function (name, i) {
-        var m = i + 1, b = el("button", "pp-month", name);
+      grid.classList.toggle("is-q", q);
+      var items = q ? [3, 6, 9, 12] : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+      items.forEach(function (m) {
+        var first = q ? m - 2 : m;   // first month of the quarter
+        var name = q ? MONTHS[m - 3] + "–" + MONTHS[m - 1] : MONTHS[m - 1];
+        var b = el("button", "pp-month", name);
         b.type = "button";
         b.dataset.m = String(m);
-        b.setAttribute("aria-label", name + " " + shownYear);
-        var future = shownYear > thisYear || (shownYear === thisYear && m > thisMonth);
+        b.setAttribute("aria-label", q ? quarterText(pad(m) + shownYear) : name + " " + shownYear);
+        var future = shownYear > thisYear || (shownYear === thisYear && first > thisMonth);
         var beforeGst = shownYear === FIRST_YEAR && m < 7;
         b.disabled = future || beforeGst;
         b.setAttribute("aria-pressed", cur && cur.y === shownYear && cur.m === m ? "true" : "false");
-        if (shownYear === thisYear && m === thisMonth) b.classList.add("is-today");
+        var today = q ? thisMonth >= first && thisMonth <= m : m === thisMonth;
+        if (shownYear === thisYear && today) b.classList.add("is-today");
         grid.appendChild(b);
       });
+      $("ppLast").textContent = q ? "Last quarter" : "Last month";
+    }
+    function refresh() {
+      var q = freq === "quarterly";
+      [].forEach.call(document.querySelectorAll(".freq [data-freq]"), function (b) { b.setAttribute("aria-checked", b.dataset.freq === freq ? "true" : "false"); });
+      period.hidden = q; qBtn.hidden = !q;
+      qBtn.textContent = qEnd ? quarterText(qEnd) : "Auto-detect quarter";
+      qBtn.classList.toggle("is-auto", !qEnd);
+      $("periodLabel").textContent = q ? "Quarter (QRMP)" : "Return period";
+      $("periodLabel").setAttribute("for", q ? "periodQ" : "period");
+      var label = q ? "Pick the quarter" : "Pick the return month";
+      btn.setAttribute("aria-label", label); pop.setAttribute("aria-label", label);
+      var lead = $("uploadLead");
+      if (lead) lead.textContent = q
+        ? "Pick the folder with the marketplace reports for all three months of the quarter (one report per month), plus the quarterly GSTR-2B. I add the months together and build one quarterly GSTR-1 and GSTR-3B."
+        : "Pick the folder with this month's marketplace reports. I find every file, check it and build the GST portal files.";
+      if (!pop.hidden) draw();
     }
     function open() {
       var cur = current();
@@ -345,10 +423,27 @@
       if (pop.hidden) return;
       pop.hidden = true;
       btn.setAttribute("aria-expanded", "false");
-      if (back) btn.focus();
+      if (back) (freq === "quarterly" ? qBtn : btn).focus();
     }
-    function setPeriod(v) { period.value = v; period.dispatchEvent(new Event("input", { bubbles: true })); close(true); }
-    btn.addEventListener("click", function () { if (pop.hidden) open(); else close(true); });
+    function setPeriod(v) {
+      if (freq === "quarterly") { qEnd = v; refresh(); }
+      else { period.value = v; period.dispatchEvent(new Event("input", { bubbles: true })); }
+      close(true);
+    }
+    function toggle() { if (pop.hidden) open(); else close(true); }
+    btn.addEventListener("click", toggle);
+    qBtn.addEventListener("click", toggle);
+    [].forEach.call(document.querySelectorAll(".freq [data-freq]"), function (b) {
+      b.addEventListener("click", function () {
+        if (freq === b.dataset.freq) return;
+        var cur = current();
+        freq = b.dataset.freq; store("gst-freq", freq);
+        // Carry the chosen month across: a month picks its quarter, a quarter its last month.
+        if (cur && freq === "quarterly") qEnd = pad(Math.ceil(cur.m / 3) * 3) + cur.y;
+        else if (cur) period.value = pad(cur.m) + cur.y;
+        refresh();
+      });
+    });
     prev.addEventListener("click", function () { if (shownYear > FIRST_YEAR) { shownYear--; draw(); } });
     next.addEventListener("click", function () { if (shownYear < thisYear) { shownYear++; draw(); } });
     grid.addEventListener("click", function (e) {
@@ -356,8 +451,9 @@
       if (b && !b.disabled) setPeriod(pad(+b.dataset.m) + shownYear);
     });
     $("ppLast").addEventListener("click", function () {
-      var m = thisMonth - 1, y = thisYear;
-      if (m < 1) { m = 12; y--; }
+      var m, y = thisYear;
+      if (freq === "quarterly") { m = Math.ceil(thisMonth / 3) * 3 - 3; if (m < 3) { m = 12; y--; } }
+      else { m = thisMonth - 1; if (m < 1) { m = 12; y--; } }
       setPeriod(pad(m) + y);
     });
     $("ppAuto").addEventListener("click", function () { setPeriod(""); });
@@ -365,7 +461,8 @@
       if (e.key === "Escape") { e.preventDefault(); close(true); return; }
       var b = e.target.closest && e.target.closest(".pp-month");
       if (!b) return;
-      var step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -3, ArrowDown: 3 }[e.key];
+      var cols = freq === "quarterly" ? 2 : 3;
+      var step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -cols, ArrowDown: cols }[e.key];
       if (!step) return;
       e.preventDefault();
       var all = [].slice.call(grid.querySelectorAll(".pp-month"));
@@ -374,27 +471,31 @@
       if (all[i]) all[i].focus();
     });
     document.addEventListener("click", function (e) {
-      if (!pop.hidden && !pop.contains(e.target) && !btn.contains(e.target)) close(false);
+      if (!pop.hidden && !pop.contains(e.target) && !btn.contains(e.target) && !qBtn.contains(e.target)) close(false);
     });
     pop.addEventListener("focusout", function (e) {
-      if (!pop.hidden && e.relatedTarget && !pop.contains(e.relatedTarget) && e.relatedTarget !== btn) close(false);
+      if (!pop.hidden && e.relatedTarget && !pop.contains(e.relatedTarget) && e.relatedTarget !== btn && e.relatedTarget !== qBtn) close(false);
     });
+    refresh();
+    return { refresh: refresh };
   })();
 
   $("runBtn").addEventListener("click", function () {
     clearError();
     if (!picked.length) return;
-    var p = period.value.trim();
-    if (p && !/^(0[1-9]|1[0-2])20\d{2}$/.test(p)) { showError("The return period must look like 062026 (month then year). Or leave it empty to auto-detect."); period.focus(); return; }
+    var p = periodRequest();
+    if (freq === "monthly" && p && !/^(0[1-9]|1[0-2])20\d{2}$/.test(p)) { showError("The return period must look like 062026 (month then year). Or leave it empty to auto-detect."); period.focus(); return; }
     if (!licence) {
       accessMsg("Enter your access code here first, then click Make return files again.", true);
       $("engineCard").scrollIntoView({ behavior: "smooth", block: "center" });
       $("accessCode").focus();
       return;
     }
+    if (!getProfile()) { askProfile(function () { $("runBtn").click(); }); return; }
     var btn = this; btn.disabled = true;
-    api("run/start", { token: load("gst-token"), deviceId: deviceId }).then(function (j) {
+    api("run/start", { token: load("gst-token"), deviceId: deviceId, profile: getProfile() }).then(function (j) {
       btn.disabled = false;
+      if (!j.ok && j.reason === "profile_needed") { askProfile(function () { $("runBtn").click(); }, j.error); return; }
       if (!j.ok) {
         if (!lostAccess(j)) showError(j.error || "Could not start. Please try again.");
         else showError(j.error);
@@ -447,7 +548,8 @@
       blobUrls.push(url); dl[d.filename] = { url: url, label: d.label, size: d.data ? d.data.byteLength : 0 };
     });
 
-    $("resPeriod").textContent = periodLabel(r.period);
+    $("totTaxKicker").textContent = r.frequency === "quarterly" ? "Total tax this quarter" : "Total tax this month";
+    $("resPeriod").textContent = r.frequency === "quarterly" && r.period_label ? r.period_label : periodLabel(r.period);
     $("resGstin").textContent = r.seller_gstin || "-";
     var zip = (r.downloads || []).filter(function (d) { return /\.zip$/i.test(d.filename); })[0];
     var all = $("downloadAll");
@@ -513,9 +615,11 @@
       if (card.subtitle) head.appendChild(el("p", "tcard-sub", card.subtitle));
       c.appendChild(head);
       var acts = el("div", "tactions");
-      var copy = el("button", "btn btn-quiet btn-sm"); copy.type = "button"; copy.innerHTML = '<i class="ph-bold ph-copy" aria-hidden="true"></i>Copy JSON';
-      copy.addEventListener("click", function () { copyText(card.json_str || "", copy); });
-      acts.appendChild(copy);
+      if (card.json_str) {   // some cards are on-screen tables only (month-wise tax)
+        var copy = el("button", "btn btn-quiet btn-sm"); copy.type = "button"; copy.innerHTML = '<i class="ph-bold ph-copy" aria-hidden="true"></i>Copy JSON';
+        copy.addEventListener("click", function () { copyText(card.json_str || "", copy); });
+        acts.appendChild(copy);
+      }
       var d = dl[card.filename];
       if (d) { var a = el("a", "btn btn-brass btn-sm"); a.href = d.url; a.download = card.filename; a.innerHTML = '<i class="ph-bold ph-download-simple" aria-hidden="true"></i>Download'; acts.appendChild(a); }
       if (full) c.appendChild(acts);

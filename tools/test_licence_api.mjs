@@ -21,6 +21,7 @@ async function call(p, { method = 'POST', body, admin, cookie } = {}) {
   return { status: r.status, j, setCookie: r.headers.get('set-cookie') || '' };
 }
 
+const ME = { name: 'TEST Asha  Verma', email: 'Test.Asha@Example.com' };   // stored as "TEST Asha Verma" / lower-case email
 const summary = (gstin, okRun = true) => ({ ok: okRun, period: '062026', gstin, filesCount: 5, files: [{ name: 'a.csv', size: 10, platform: 'Amazon', status: 'used' }],
   platforms: [{ name: 'Amazon', status: 'ok', records: 4, taxable: 100, tax: 18 }], notes: ['x'], totals: { taxable: 27200, tax: 3983, igst: 2788, cgstSgst: 1195, cess: 0 },
   errors: 0, warnings: 2, durationMs: 600 });
@@ -57,8 +58,18 @@ const summary = (gstin, okRun = true) => ({ ok: okRun, period: '062026', gstin, 
   r = await call('/api/check', { body: { token, deviceId: dev(2) } });
   ok(r.j && !r.j.ok, 'token from another device refused', r.j);
 
-  // Run 1: ok, GSTIN A
+  // One-time profile (name + email, no verification)
   r = await call('/api/run/start', { body: { token, deviceId: dev(1) } });
+  ok(r.j && !r.j.ok && r.j.reason === 'profile_needed', 'run without a name + email is refused', r.j);
+  r = await call('/api/profile', { body: { token, deviceId: dev(1), profile: { name: 'A', email: 'not-an-email' } } });
+  ok(r.j && !r.j.ok && r.j.reason === 'bad_profile', 'bad name / email refused', r.j);
+  r = await call('/api/profile', { body: { token: 'bad', deviceId: dev(1), profile: ME } });
+  ok(r.j && !r.j.ok && r.j.reason === 'invalid', 'profile needs a valid licence', r.j);
+  r = await call('/api/profile', { body: { token, deviceId: dev(1), profile: ME } });
+  ok(r.j && r.j.ok && r.j.name === 'TEST Asha Verma' && r.j.email === 'test.asha@example.com', 'profile saved (spaces and case cleaned)', r.j);
+
+  // Run 1: ok, GSTIN A
+  r = await call('/api/run/start', { body: { token, deviceId: dev(1), profile: ME } });
   ok(r.j && r.j.ok && r.j.runId, 'run 1 starts', r.j);
   let runId = r.j.runId;
   r = await call('/api/run/finish', { body: { token, deviceId: dev(1), runId, summary: summary('27AAPFU0939F1ZV') } });
@@ -67,17 +78,17 @@ const summary = (gstin, okRun = true) => ({ ok: okRun, period: '062026', gstin, 
   ok(r.j && !r.j.ok && r.j.reason === 'bad_run', 'a run cannot be finished twice', r.j);
 
   // Run 2: different GSTIN -> blocked by the GSTIN limit, does not use a run
-  r = await call('/api/run/start', { body: { token, deviceId: dev(1) } });
+  r = await call('/api/run/start', { body: { token, deviceId: dev(1), profile: ME } });
   runId = r.j.runId;
   r = await call('/api/run/finish', { body: { token, deviceId: dev(1), runId, summary: summary('29ABCDE1234F1Z5') } });
   ok(r.j && !r.j.ok && r.j.reason === 'gstin_limit' && r.j.runsLeft === 1, 'second GSTIN blocked, run not counted', r.j);
 
   // Run 3: same GSTIN ok -> 0 left; run 4 refused
-  r = await call('/api/run/start', { body: { token, deviceId: dev(1) } });
+  r = await call('/api/run/start', { body: { token, deviceId: dev(1), profile: ME } });
   runId = r.j.runId;
   r = await call('/api/run/finish', { body: { token, deviceId: dev(1), runId, summary: summary('27AAPFU0939F1ZV') } });
   ok(r.j && r.j.ok && r.j.runsLeft === 0, 'run 3 recorded, 0 runs left', r.j);
-  r = await call('/api/run/start', { body: { token, deviceId: dev(1) } });
+  r = await call('/api/run/start', { body: { token, deviceId: dev(1), profile: ME } });
   ok(r.j && !r.j.ok && r.j.reason === 'no_runs', 'no runs left -> refused', r.j);
 
   // Admin changes limits and days
@@ -88,7 +99,7 @@ const summary = (gstin, okRun = true) => ({ ok: okRun, period: '062026', gstin, 
 
   // Block -> refused; unblock -> ok; reset -> other device can use it
   await call('/api/admin/revoke', { admin: ADMIN, body: { code } });
-  r = await call('/api/run/start', { body: { token, deviceId: dev(1) } });
+  r = await call('/api/run/start', { body: { token, deviceId: dev(1), profile: ME } });
   ok(r.j && r.j.reason === 'revoked', 'blocked code cannot run', r.j);
   await call('/api/admin/revoke', { admin: ADMIN, body: { code, undo: true } });
   await call('/api/admin/reset', { admin: ADMIN, body: { code } });
@@ -111,6 +122,13 @@ const summary = (gstin, okRun = true) => ({ ok: okRun, period: '062026', gstin, 
   ok(r.j && r.j.ok && r.j.visits.d30 >= 1 && r.j.runs.ok30 >= 2 && r.j.daily.length === 30, 'stats', r.j && { v: r.j.visits, r: r.j.runs, c: r.j.codes });
   r = await call('/api/admin/runs?code=' + code, { method: 'GET', admin: ADMIN });
   ok(r.j && r.j.runs.length === 3 && r.j.runs.some((x) => x.status === 'blocked'), 'run log for the code', r.j && r.j.runs.map((x) => x.status));
+  ok(r.j && r.j.runs.every((x) => x.user_email === 'test.asha@example.com' && x.user_name === 'TEST Asha Verma'), 'every run carries the user', r.j && r.j.runs.map((x) => x.user_email));
+  r = await call('/api/admin/users', { method: 'GET', admin: ADMIN });
+  const u = r.j && r.j.users.find((x) => x.email === 'test.asha@example.com');
+  ok(u && u.name === 'TEST Asha Verma' && u.runs_total === 3 && u.runs_ok === 2 && u.runs_failed === 1 && u.gstins_n === 2 && u.codes === code && u.devices === 1 && u.client === 'TEST Sharma Traders',
+    'users list shows the person and what they did', u);
+  r = await call('/api/admin/runs?email=TEST.asha@example.com', { method: 'GET', admin: ADMIN });
+  ok(r.j && r.j.runs.length === 3, 'run log for one user', r.j && r.j.runs.length);
   r = await call('/api/admin/codes', { method: 'GET', admin: ADMIN });
   const c = r.j && r.j.codes.find((x) => x.code === code);
   ok(c && c.gstins === '27AAPFU0939F1ZV' && c.runs_total === 3, 'code list shows GSTINs and runs', c);
@@ -121,6 +139,10 @@ const summary = (gstin, okRun = true) => ({ ok: okRun, period: '062026', gstin, 
     await call('/api/admin/delete', { admin: ADMIN, body: { code: cc.code } });
   }
   await call('/api/admin/promo-delete', { admin: ADMIN, body: { code: promo } });
+  r = await call('/api/admin/user-delete', { admin: ADMIN, body: { email: 'test.asha@example.com' } });
+  ok(r.j && r.j.ok, 'admin deletes the test user', r.j);
+  r = await call('/api/admin/users', { method: 'GET', admin: ADMIN });
+  ok(r.j && !r.j.users.some((x) => /^test\./.test(x.email)), 'test user gone from the list');
   r = await call('/api/admin/codes', { method: 'GET', admin: ADMIN });
   ok(r.j && !r.j.codes.some((x) => /^TEST /.test(x.client)), 'test codes deleted');
 

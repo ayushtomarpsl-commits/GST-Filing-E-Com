@@ -105,6 +105,10 @@ class BuildResult:
     records_by_platform: Dict[str, List[TaxRecord]]
     ok: bool = True
     payload_3b: Optional[Dict[str, Any]] = None
+    frequency: str = "monthly"          # 'monthly' | 'quarterly'
+    months: List[str] = field(default_factory=list)
+    period_label: str = ""              # e.g. '06/2026' or 'Apr–Jun 2026 (Q1 FY 2026-27)'
+    file_tag: str = ""                  # used in download file names
 
 
 # ---------------------------------------------------------------------------
@@ -333,7 +337,7 @@ def validate_full_payload(payload: Dict[str, Any]) -> Tuple[List[str], List[str]
             pos = str(row.get("pos"))
             warnings.append(
                 f"B2CS row for {pos}-{STATE_NAMES.get(pos, '?')} is NEGATIVE "
-                f"({row.get('txval')}): returns exceeded sales this month for that state. "
+                f"({row.get('txval')}): returns exceeded sales in this period for that state. "
                 "The portal may reject negative B2CS rows — consult your tax advisor "
                 "(usually adjusted against next month)."
             )
@@ -487,78 +491,189 @@ DOWNLOAD_HELP = {
 }
 
 
-def resolve_period(detected: List[DetectedFile], requested: str) -> Tuple[str, List[Guidance]]:
-    guidance: List[Guidance] = []
-    hints = [d.period_hint for d in detected if d.period_hint and d.kind not in ("ignored", "unknown")]
-    if requested:
-        if not (len(requested) == 6 and requested.isdigit()
-                and 1 <= int(requested[:2]) <= 12):
-            raise ValueError(
-                f"Return period {requested!r} is not valid — use MMYYYY, e.g. 062026."
-            )
-        period = requested
-    elif hints:
-        period = Counter(hints).most_common(1)[0][0]
-        guidance.append(Guidance(
-            "info", f"Return period auto-detected: {_fmt_period(period)}",
-            "Detected from the dates inside your files. Set it explicitly if this is wrong."))
-    else:
+PERIOD_KINDS = ("gstr2b", "portal_error_report")   # one per return, not per month
+MONTH_ABBR = ("Jan", "Feb", "Mar", "Apr", "May", "Jun",
+              "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
+
+def _valid_mmyyyy(p: str) -> bool:
+    return len(p) == 6 and p.isdigit() and 1 <= int(p[:2]) <= 12
+
+
+def _month_name(p: str) -> str:
+    """'042026' -> 'Apr 2026' ('' -> 'month unknown')."""
+    return f"{MONTH_ABBR[int(p[:2]) - 1]} {p[2:]}" if _valid_mmyyyy(p) else "month unknown"
+
+
+def _months_text(ms: List[str], all_months: List[str]) -> str:
+    """['042026', '052026'] -> 'Apr, May 2026'; all three -> 'All 3 months'."""
+    if len(all_months) > 1 and sorted(ms) == sorted(all_months):
+        return f"All {len(all_months)} months"
+    named = [m for m in ms if _valid_mmyyyy(m)]
+    years = {m[2:] for m in named}
+    if len(named) == len(ms) and len(years) == 1:
+        return ", ".join(MONTH_ABBR[int(m[:2]) - 1] for m in named) + f" {years.pop()}"
+    return ", ".join(_month_name(m) for m in ms)
+
+
+def quarter_end(p: str) -> str:
+    """Any month MMYYYY -> the last month of its quarter (Apr-Jun -> 06)."""
+    end = ((int(p[:2]) - 1) // 3 + 1) * 3
+    return f"{end:02d}{p[2:]}"
+
+
+def quarter_months(end: str) -> List[str]:
+    m, y = int(end[:2]), end[2:]
+    return [f"{mm:02d}{y}" for mm in (m - 2, m - 1, m)]
+
+
+def quarter_label(end: str) -> str:
+    """'062026' -> 'Apr–Jun 2026 (Q1 FY 2026-27)'."""
+    m, y = int(end[:2]), int(end[2:])
+    fy_start = y if m >= 4 else y - 1
+    q = {6: 1, 9: 2, 12: 3, 3: 4}[m]
+    return (f"{MONTH_ABBR[m - 3]}–{MONTH_ABBR[m - 1]} {y} "
+            f"(Q{q} FY {fy_start}-{str(fy_start + 1)[2:]})")
+
+
+def parse_requested_period(requested: str) -> Tuple[bool, str]:
+    """'' / 'MMYYYY' = monthly; 'Q' / 'QMMYYYY' = quarterly (any month of the
+    quarter; normalised to the quarter's last month)."""
+    req = (requested or "").strip().upper().replace(" ", "")
+    quarterly = req.startswith("Q")
+    body = req[1:] if quarterly else req
+    if body and not _valid_mmyyyy(body):
         raise ValueError(
-            "Could not auto-detect the return period from the files — "
-            "enter it explicitly (MMYYYY)."
-        )
-    # Exclude files that clearly belong to another month (the April-vs-June trap).
+            f"Return period {requested!r} is not valid — use MMYYYY, e.g. 062026"
+            + (" (any month of the quarter)." if quarterly else "."))
+    if quarterly and body:
+        body = quarter_end(body)
+    return quarterly, body
+
+
+def resolve_filing(detected: List[DetectedFile], requested: str
+                   ) -> Tuple[str, List[str], List[Guidance]]:
+    """Returns (return period for the JSON, months covered, guidance).
+
+    Monthly: months == [period]. Quarterly (QRMP): period is the quarter's last
+    month (the portal's return period for a quarterly return) and months are
+    the three months of the quarter."""
+    guidance: List[Guidance] = []
+    quarterly, period = parse_requested_period(requested)
+    hints = [d.period_hint for d in detected
+             if d.period_hint and d.kind not in ("ignored", "unknown")]
+    if not period:
+        if not hints:
+            raise ValueError(
+                "Could not auto-detect the return period from the files — "
+                "enter it explicitly (MMYYYY)." if not quarterly else
+                "Could not auto-detect the quarter from the files — pick it explicitly."
+            )
+        if quarterly:
+            period = Counter(quarter_end(h) for h in hints).most_common(1)[0][0]
+            label = quarter_label(period)
+        else:
+            period = Counter(hints).most_common(1)[0][0]
+            label = _fmt_period(period)
+        guidance.append(Guidance(
+            "info", f"Return period auto-detected: {label}",
+            "Detected from the dates inside your files. Set it explicitly if this is wrong."))
+    months = quarter_months(period) if quarterly else [period]
+    shown = quarter_label(period) if quarterly else _fmt_period(period)
+    if quarterly:
+        guidance.append(Guidance(
+            "info", f"Quarterly return (QRMP): {quarter_label(period)}",
+            f"The three months are added together into one GSTR-1 and one GSTR-3B. "
+            f"The return period inside the JSON files is {_fmt_period(period)} "
+            f"(the quarter's last month). Upload them only if you have opted for "
+            f"quarterly filing on the GST portal for this quarter."))
+
+    # Exclude files that clearly belong to another period (the April-vs-June trap).
     for d in detected:
-        if d.kind in ("ignored", "unknown"):
+        if d.kind in ("ignored", "unknown") or not d.period_hint:
             continue
-        if d.period_hint and d.period_hint != period:
+        if d.kind in PERIOD_KINDS:
+            if d.period_hint == period:
+                continue
+            d.excluded = True
+            if quarterly and d.period_hint in months and d.kind == "gstr2b":
+                d.message = (f"This is the GSTR-2B for {_month_name(d.period_hint)} "
+                             f"only. For a quarterly return use the quarterly GSTR-2B "
+                             f"(on the portal pick {_month_name(period)}). It was "
+                             f"left out so ITC is not counted twice.")
+            else:
+                d.message = (f"File is for {_fmt_period(d.period_hint)} but you are "
+                             f"filing {shown} — EXCLUDED to protect your filing.")
+        elif d.period_hint not in months:
             d.excluded = True
             d.message = (f"File is for {_fmt_period(d.period_hint)} but you are filing "
-                         f"{_fmt_period(period)} — EXCLUDED to protect your filing.")
+                         f"{shown} — EXCLUDED to protect your filing.")
     excluded = [d for d in detected if d.excluded]
     if excluded:
         guidance.append(Guidance(
-            "warning", f"{len(excluded)} file(s) from a different month excluded",
+            "warning", f"{len(excluded)} file(s) from a different "
+                       f"{'period' if quarterly else 'month'} excluded",
             "\n".join(f"• {d.name} → {d.message}" for d in excluded)))
+    return period, months, guidance
+
+
+def resolve_period(detected: List[DetectedFile], requested: str) -> Tuple[str, List[Guidance]]:
+    """Monthly-only helper kept for older callers."""
+    period, _months, guidance = resolve_filing(detected, requested)
     return period, guidance
 
 
-def build(detected: List[DetectedFile], requested_period: str = "") -> BuildResult:
-    guidance: List[Guidance] = []
-    period, period_guidance = resolve_period(detected, requested_period.strip())
-    guidance.extend(period_guidance)
+def merge_series_rows(series: List[SeriesRow]) -> Tuple[List[SeriesRow], List[str]]:
+    """Join Table 13 rows that continue each other across months
+    (INV001-INV050 + INV051-INV090 -> INV001-INV090). Returns (rows, overlaps)."""
+    out: List[SeriesRow] = []
+    overlaps: List[str] = []
+    groups: Dict[Tuple[str, str, int], List[Tuple[int, int, SeriesRow]]] = {}
+    for s in series:
+        mf, mt = _SERIES_RE.match(s.frm), _SERIES_RE.match(s.to)
+        if (not mf or not mt or mf.group(1) != mt.group(1)
+                or len(mf.group(2)) != len(mt.group(2))):
+            out.append(s)
+            continue
+        key = (s.kind, mf.group(1), len(mf.group(2)))
+        groups.setdefault(key, []).append((int(mf.group(2)), int(mt.group(2)), s))
+    for items in groups.values():
+        items.sort(key=lambda x: (x[0], x[1]))
+        cur: Optional[List[Any]] = None
+        for a, b, s in items:
+            if cur is not None and a == cur[1] + 1:
+                prev: SeriesRow = cur[2]
+                cur = [cur[0], b, SeriesRow(s.kind, prev.frm, s.to,
+                                            prev.totnum + s.totnum, prev.cancel + s.cancel)]
+                continue
+            if cur is not None and a <= cur[1]:
+                overlaps.append(f"{cur[2].frm}–{cur[2].to} and {s.frm}–{s.to}")
+            if cur is not None:
+                out.append(cur[2])
+            cur = [a, b, s]
+        if cur is not None:
+            out.append(cur[2])
+    return out, overlaps
 
-    active: Dict[str, List[DetectedFile]] = {}
-    for d in detected:
-        if not d.excluded and d.kind not in ("ignored", "unknown"):
-            active.setdefault(d.kind, []).append(d)
 
-    for kind, files in active.items():
-        if len(files) > 1:
-            # Prefer a file whose detected period matches the filing period;
-            # otherwise fall back to the last one scanned.
-            matching = [f for f in files if f.period_hint == period]
-            keep = (matching or files)[-1]
-            for extra in files:
-                if extra is keep:
-                    continue
-                extra.excluded = True
-                extra.message = f"Duplicate {extra.label} — using {keep.name} instead."
-            guidance.append(Guidance(
-                "warning", f"Multiple {KINDS_TITLE.get(kind, kind)} files found",
-                f"Using {keep.name}; skipped: "
-                f"{', '.join(f.name for f in files if f is not keep)}. Remove stale "
-                "copies from the folder to avoid mistakes."))
-            active[kind] = [keep]
+@dataclass
+class MonthData:
+    """Everything parsed from one month's platform files."""
+    platforms: List[PlatformStatus]
+    records_by_platform: Dict[str, List[TaxRecord]]
+    hsn: List[HsnRow]
+    series: List[SeriesRow]
+    b2cl: List[B2clInvoice]
+    seller_gstins: Dict[str, str]
 
-    unknown = [d for d in detected if d.kind == "unknown"]
-    if unknown:
-        guidance.append(Guidance(
-            "warning", f"{len(unknown)} file(s) not recognized",
-            "\n".join(f"• {d.name}: {d.message}" for d in unknown)
-            + "\nIf one of these is a platform GST report, tell the developer — "
-              "it may be a new format."))
 
+def _process_month(active: Dict[str, List[DetectedFile]],
+                   guidance: List[Guidance]) -> MonthData:
+    """Parse one month of Amazon / Flipkart / Meesho files.
+
+    A missing platform gets a 'missing' status here but no guidance: the
+    caller decides (once per return) how to report it.
+    """
     temp_paths: List[Path] = []
 
     def path_of(kind: str, suffix: str) -> Optional[Path]:
@@ -638,10 +753,6 @@ def build(detected: List[DetectedFile], requested_period: str = "") -> BuildResu
             platforms.append(status)
         else:
             platforms.append(PlatformStatus("Amazon", "missing", "No Amazon report found."))
-            guidance.append(Guidance(
-                "info", "No Amazon report in the folder",
-                "If you sell on Amazon, download:\n• " + DOWNLOAD_HELP["amazon_rtf"]
-                + "\n• " + DOWNLOAD_HELP["amazon_mtr"]))
 
         # ------------------------------------------------- Flipkart
         fk_gstr = path_of("flipkart_gstr", ".xlsx")
@@ -696,10 +807,6 @@ def build(detected: List[DetectedFile], requested_period: str = "") -> BuildResu
             platforms.append(status)
         else:
             platforms.append(PlatformStatus("Flipkart", "missing", "No Flipkart report found."))
-            guidance.append(Guidance(
-                "info", "No Flipkart report in the folder",
-                "If you sell on Flipkart, download:\n• " + DOWNLOAD_HELP["flipkart_gstr"]
-                + "\n• " + DOWNLOAD_HELP["flipkart_sales"]))
 
         # ------------------------------------------------- Meesho
         ms_sales = path_of("meesho_sales", ".xlsx")
@@ -756,16 +863,153 @@ def build(detected: List[DetectedFile], requested_period: str = "") -> BuildResu
             platforms.append(status)
         else:
             platforms.append(PlatformStatus("Meesho", "missing", "No Meesho report found."))
-            guidance.append(Guidance(
-                "info", "No Meesho report in the folder",
-                "If you sell on Meesho, download:\n• " + DOWNLOAD_HELP["meesho_sales"]
-                + "\n• " + DOWNLOAD_HELP["meesho_invoices"]))
     finally:
         for p in temp_paths:
             try:
                 p.unlink(missing_ok=True)
             except OSError:
                 pass
+
+    return MonthData(platforms, records_by_platform, all_hsn, all_series,
+                     all_b2cl, seller_gstins)
+
+
+def _dedupe(active: Dict[str, List[DetectedFile]], prefer: str,
+            guidance: List[Guidance], where: str = "") -> None:
+    """Keep one file per kind; mark the rest excluded with a visible warning."""
+    for kind, files in active.items():
+        if len(files) > 1:
+            # Prefer a file whose detected period matches; otherwise the last one.
+            matching = [f for f in files if f.period_hint == prefer]
+            keep = (matching or files)[-1]
+            for extra in files:
+                if extra is keep:
+                    continue
+                extra.excluded = True
+                extra.message = f"Duplicate {extra.label} — using {keep.name} instead."
+            guidance.append(Guidance(
+                "warning", f"{where}Multiple {KINDS_TITLE.get(kind, kind)} files found",
+                f"Using {keep.name}; skipped: "
+                f"{', '.join(f.name for f in files if f is not keep)}. Remove stale "
+                "copies from the folder to avoid mistakes."))
+            active[kind] = [keep]
+
+
+_STATUS_RANK = {"ok": 0, "partial": 1, "error": 2}
+
+
+def build(detected: List[DetectedFile], requested_period: str = "") -> BuildResult:
+    guidance: List[Guidance] = []
+    period, months, period_guidance = resolve_filing(detected, requested_period)
+    quarterly = len(months) > 1
+    guidance.extend(period_guidance)
+
+    # Return-level files (GSTR-2B, portal error report) vs per-month sales files.
+    active: Dict[str, List[DetectedFile]] = {}
+    by_month: Dict[str, Dict[str, List[DetectedFile]]] = {m: {} for m in months}
+    no_month: List[DetectedFile] = []
+    for d in detected:
+        if d.excluded or d.kind in ("ignored", "unknown"):
+            continue
+        if d.kind in PERIOD_KINDS:
+            active.setdefault(d.kind, []).append(d)
+        elif d.period_hint in by_month:
+            by_month[d.period_hint].setdefault(d.kind, []).append(d)
+        elif not quarterly:
+            by_month[period].setdefault(d.kind, []).append(d)
+        else:
+            no_month.append(d)
+    if no_month:
+        # A quarter needs to know the month; a file without one is used once,
+        # in its own group, and flagged so the seller can check it.
+        by_month[""] = {}
+        for d in no_month:
+            by_month[""].setdefault(d.kind, []).append(d)
+        guidance.append(Guidance(
+            "warning", f"{len(no_month)} file(s): month could not be read",
+            "These files were used, but the app could not tell which month they "
+            "belong to. Make sure each is a different report and not a second copy "
+            "of a month already added:\n"
+            + "\n".join(f"• {d.name}" for d in no_month)))
+
+    _dedupe(active, period, guidance)
+    for m, kinds in by_month.items():
+        _dedupe(kinds, m, guidance, f"{_month_name(m)} · " if quarterly else "")
+
+    unknown = [d for d in detected if d.kind == "unknown"]
+    if unknown:
+        guidance.append(Guidance(
+            "warning", f"{len(unknown)} file(s) not recognized",
+            "\n".join(f"• {d.name}: {d.message}" for d in unknown)
+            + "\nIf one of these is a platform GST report, tell the developer — "
+              "it may be a new format."))
+
+    # ------------------------------------------------- Parse each month
+    month_data: List[Tuple[str, MonthData]] = []
+    # The same note for several months is shown once, naming those months.
+    month_notes: Dict[Tuple[str, str, str], List[str]] = {}
+    for m, kinds in by_month.items():
+        local: List[Guidance] = []
+        md = _process_month(kinds, local)
+        for g in local:
+            month_notes.setdefault((g.level, g.title, g.detail), []).append(m)
+        month_data.append((m, md))
+    for (level, title, detail), ms in month_notes.items():
+        prefix = f"{_months_text(ms, months)} · " if quarterly else ""
+        guidance.append(Guidance(level, prefix + title, detail))
+
+    platforms: List[PlatformStatus] = []
+    records_by_platform: Dict[str, List[TaxRecord]] = {
+        "Flipkart": [], "Amazon": [], "Meesho": []}
+    all_hsn: List[HsnRow] = []
+    all_series: List[SeriesRow] = []
+    all_b2cl: List[B2clInvoice] = []
+    seller_gstins: Dict[str, str] = {}
+    for m, md in month_data:
+        for name, recs in md.records_by_platform.items():
+            records_by_platform[name].extend(recs)
+        all_hsn.extend(md.hsn)
+        all_series.extend(md.series)
+        all_b2cl.extend(md.b2cl)
+        for name, g in md.seller_gstins.items():
+            seller_gstins[f"{name} ({_month_name(m)})" if quarterly else name] = g
+
+    missing_help = {"Amazon": ("amazon_rtf", "amazon_mtr"),
+                    "Flipkart": ("flipkart_gstr", "flipkart_sales"),
+                    "Meesho": ("meesho_sales", "meesho_invoices")}
+    for name, (k1, k2) in missing_help.items():
+        present = [(m, st) for m, md in month_data for st in md.platforms
+                   if st.name == name and st.status != "missing"]
+        if not present:
+            platforms.append(PlatformStatus(name, "missing", f"No {name} report found."))
+            guidance.append(Guidance(
+                "info", f"No {name} report in the folder",
+                f"If you sell on {name}, download:\n• " + DOWNLOAD_HELP[k1]
+                + "\n• " + DOWNLOAD_HELP[k2]))
+            continue
+        if not quarterly:
+            platforms.append(present[0][1])
+            continue
+        worst = max((st.status for _, st in present), key=lambda x: _STATUS_RANK.get(x, 1))
+        have = {m for m, _ in present}
+        missing_months = [m for m in months if m not in have]
+        if missing_months:
+            if worst == "ok":
+                worst = "partial"
+            guidance.append(Guidance(
+                "warning", f"{name}: no report for "
+                           f"{', '.join(_month_name(m) for m in missing_months)}",
+                f"{name} sales for {', '.join(_month_name(m) for m in missing_months)} "
+                f"are NOT in this quarter's return. If you sold on {name} that month, "
+                f"add its {name} report and run again:\n• " + DOWNLOAD_HELP[k1]))
+        by_note: Dict[str, List[str]] = {}
+        for m, st in present:
+            if st.detail:
+                by_note.setdefault(st.detail, []).append(m)
+        notes = " ".join(f"{_months_text(ms, months)}: {d}" for d, ms in by_note.items())
+        covered = ("" if not missing_months else
+                   f"Only {_months_text([m for m in months if m in have], months)}. ")
+        platforms.append(PlatformStatus(name, worst, (covered + notes).strip()))
 
     # ------------------------------------------------- Seller GSTIN
     gstin_values = list(seller_gstins.values())
@@ -796,6 +1040,14 @@ def build(detected: List[DetectedFile], requested_period: str = "") -> BuildResu
             p.tax = stats[p.name]["tax"]
 
     merged_hsn = merge_hsn(all_hsn)
+    if quarterly:
+        all_series, overlaps = merge_series_rows(all_series)
+        if overlaps:
+            guidance.append(Guidance(
+                "warning", "Table 13: the same document numbers appear twice",
+                "These series overlap between months. Check that the same report "
+                "was not added for two months:\n"
+                + "\n".join(f"• {o}" for o in overlaps)))
     all_series.sort(key=lambda s: (s.kind, s.frm))
 
     # ------------------------------------------------- Payloads
@@ -904,6 +1156,13 @@ def build(detected: List[DetectedFile], requested_period: str = "") -> BuildResu
 
     # ------------------------------------------------- Cards
     cards: List[TableCard] = []
+    if quarterly:
+        m1, m3 = months[0], months[-1]
+        file_tag = f"{MONTH_ABBR[int(m1[:2]) - 1]}-{MONTH_ABBR[int(m3[:2]) - 1]}-{m3[2:]}"
+        period_label = quarter_label(period)
+    else:
+        file_tag = period
+        period_label = _fmt_period(period)
 
     def dump(payload: Dict[str, Any]) -> str:
         return json.dumps(payload, separators=(",", ":"), ensure_ascii=False)
@@ -969,13 +1228,15 @@ def build(detected: List[DetectedFile], requested_period: str = "") -> BuildResu
 
     cards.append(TableCard(
         id="full", table_no="GSTR-1", title="Complete GSTR-1 JSON",
-        subtitle="One file, all tables — upload via Prepare Offline on the portal",
+        subtitle=("One file, all tables — upload via Prepare Offline on the portal"
+                  + (f" (quarterly return: pick {_month_name(period)}, the quarter's "
+                     "last month)" if quarterly else "")),
         stats=[{"label": "Sections", "value": ", ".join(
             k for k in ("b2cs", "b2cl", "hsn", "doc_issue") if k in payload_full)},
                {"label": "Taxable ₹", "value": f"{stats['Consolidated']['taxable']:,.2f}"},
                {"label": "Tax ₹", "value": f"{stats['Consolidated']['tax']:,.2f}"}],
         headers=[], rows=[],
-        json_str=dump(payload_full), filename=f"gstr1_full_{period}.json",
+        json_str=dump(payload_full), filename=f"gstr1_full_{file_tag}.json",
     ))
 
     # GSTR-3B card — every portal field with the exact value to enter/verify
@@ -1040,14 +1301,59 @@ def build(detected: List[DetectedFile], requested_period: str = "") -> BuildResu
                          "value": f"{tcs_estimate:,.2f}"})
     cards.append(TableCard(
         id="gstr3b", table_no="GSTR-3B", title="GSTR-3B — summary return",
-        subtitle="File AFTER GSTR-1. Values below match your GSTR-1 exactly — "
-                 "verify them against the portal's auto-drafted 3B, table by table",
+        subtitle=("File AFTER GSTR-1. Values below match your GSTR-1 exactly — "
+                  "verify them against the portal's auto-drafted 3B, table by table"
+                  + (". Quarterly: tax you already paid with PMT-06 for the first "
+                     "two months is in your cash ledger — use it when you pay"
+                     if quarterly else "")),
         stats=stats_3b,
         headers=["Table", "Description", "Taxable ₹", "IGST ₹", "CGST ₹",
                  "SGST ₹", "Cess ₹"],
         rows=rows_3b,
-        json_str=dump(payload_3b), filename=f"gstr3b_{period}.json",
+        json_str=dump(payload_3b), filename=f"gstr3b_{file_tag}.json",
     ))
+
+    if quarterly:
+        # Month-wise output tax: what PMT-06 covers for month 1 and 2, and a
+        # check that the three months add up to the quarter's GSTR-3B.
+        month_rows: List[List[Any]] = []
+        sums = {"txval": 0.0, "iamt": 0.0, "camt": 0.0, "samt": 0.0, "csamt": 0.0}
+        for m in list(months) + ([""] if "" in by_month else []):
+            vals = {"txval": 0.0, "iamt": 0.0, "camt": 0.0, "samt": 0.0, "csamt": 0.0}
+            for mm, md in month_data:
+                if mm != m:
+                    continue
+                for recs in md.records_by_platform.values():
+                    for r in recs:
+                        vals["txval"] += r.txval
+                        vals["iamt"] += r.iamt
+                        vals["camt"] += r.camt
+                        vals["samt"] += r.samt
+                        vals["csamt"] += r.csamt
+                for inv in md.b2cl:
+                    vals["txval"] += inv.txval
+                    vals["iamt"] += inv.iamt
+                    vals["csamt"] += inv.csamt
+            for k in sums:
+                sums[k] += vals[k]
+            month_rows.append([_month_name(m)] + [_num(vals[k]) for k in
+                              ("txval", "iamt", "camt", "samt", "csamt")]
+                              + [_num(vals["iamt"] + vals["camt"] + vals["samt"] + vals["csamt"])])
+        month_rows.append(["Quarter total"] + [_num(sums[k]) for k in
+                          ("txval", "iamt", "camt", "samt", "csamt")]
+                          + [_num(sums["iamt"] + sums["camt"] + sums["samt"] + sums["csamt"])])
+        cards.append(TableCard(
+            id="months", table_no="PMT-06", title="Month-wise output tax (QRMP)",
+            subtitle=(f"Tax on sales in each month of {period_label}, before ITC. "
+                      f"Under QRMP, tax for {_month_name(months[0])} and "
+                      f"{_month_name(months[1])} is paid with PMT-06 by the 25th of the "
+                      "next month; GSTR-3B for the quarter then settles the rest. "
+                      "Numbers come straight from the reports, before rounding by state"),
+            stats=[{"label": "Months", "value": len(months)},
+                   {"label": "Quarter tax ₹", "value": f"{sums['iamt'] + sums['camt'] + sums['samt'] + sums['csamt']:,.2f}"}],
+            headers=["Month", "Taxable ₹", "IGST ₹", "CGST ₹", "SGST ₹", "Cess ₹", "Total tax ₹"],
+            rows=month_rows, json_str="", filename="",
+        ))
 
     scan_entries = []
     for d in detected:
@@ -1078,6 +1384,10 @@ def build(detected: List[DetectedFile], requested_period: str = "") -> BuildResu
         records_by_platform=records_by_platform,
         ok=not errors,
         payload_3b=payload_3b,
+        frequency="quarterly" if quarterly else "monthly",
+        months=list(months),
+        period_label=period_label,
+        file_tag=file_tag,
     )
 
 

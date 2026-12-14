@@ -73,6 +73,16 @@ button { font: inherit; color: inherit; }
 .field:focus-within { box-shadow: 0 0 0 2px var(--brass); }
 /* Return period month picker */
 .field-period { position: relative; }
+.field-label-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.freq { display: inline-flex; padding: 2px; border-radius: var(--r-pill); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); flex: none; }
+.freq button { border: 0; background: transparent; color: var(--muted); padding: 2px 9px; border-radius: var(--r-pill); cursor: pointer; font: 700 11px var(--font); }
+.freq button:hover { color: var(--ink); }
+.freq button[aria-checked="true"] { background: var(--brass); color: var(--on-brass); }
+.period-q { border: 0; background: transparent; padding: 0; color: var(--ink); font: 700 15px var(--font); cursor: pointer; text-align: left; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.period-q.is-auto { color: var(--muted); font-weight: 500; }
+.period-q:focus-visible { outline: none; }
+.pp-grid.is-q { grid-template-columns: repeat(2, 1fr); }
+.pp-grid.is-q .pp-month { padding: 14px 0; }
 .period-btn { display: grid; place-items: center; width: 30px; height: 30px; margin: -4px 0 -4px -6px; border: 0; border-radius: 50%; background: transparent; color: var(--brass-ink); cursor: pointer; font-size: 18px; flex: none; }
 .period-btn:hover, .period-btn[aria-expanded="true"] { background: var(--brass-soft); }
 .period-pop { position: absolute; z-index: 30; top: calc(100% + 8px); left: 0; width: 288px; padding: 14px; border-radius: var(--r-card); background: var(--surface); box-shadow: 0 0 0 1px var(--line), 0 24px 48px -20px rgba(0, 0, 0, .45); display: grid; gap: 12px; }
@@ -165,6 +175,22 @@ button { font: inherit; color: inherit; }
 .access-buy small { color: var(--muted); }
 .access-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; font-size: 12.5px; color: var(--muted); }
 .access-meta span:first-child { font-weight: 700; color: var(--text); }
+.access-user { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); min-width: 0; }
+.access-user[hidden] { display: none; }
+.access-user span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.access-user .pp-link { margin-left: auto; font-size: 12.5px; flex: none; }
+/* One-time profile dialog */
+.profile-dlg { width: min(420px, calc(100vw - 32px)); padding: 0; border: 0; border-radius: var(--r-card); background: var(--surface); color: var(--text);
+  box-shadow: 0 0 0 1px var(--line), 0 30px 60px -24px rgba(0, 0, 0, .55); }
+.profile-dlg::backdrop { background: rgba(8, 12, 20, .55); }
+.profile-dlg form { display: grid; gap: 12px; padding: 22px; }
+.profile-dlg h2 { margin: 0; font-size: 22px; font-weight: 800; color: var(--ink); }
+.profile-lead { margin: 0; font-size: 14px; color: var(--muted); }
+.pf-field { display: grid; gap: 4px; }
+.pf-field span { font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.pf-field input { font: 600 15px var(--font); padding: 10px 12px; border-radius: var(--r-tile); border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); }
+.pf-field input:focus { outline: 2px solid var(--brass); outline-offset: 1px; border-color: transparent; }
+.pf-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 #engineCard.is-ready .stat-big { color: var(--lime-ink); }
 #engineCard.is-error .stat-big { color: var(--terra); }
 
@@ -293,6 +319,7 @@ td { padding: 8px 10px; border-top: 1px solid var(--line); color: var(--text); w
   .card { padding: 16px; }
   .topbar { padding: 10px; }
   .topbar .field { flex: 1 1 140px; }
+  .topbar .field-period { flex-basis: 100%; }
   .period-pop { width: min(288px, calc(100vw - 48px)); }
   .bento-results { grid-template-columns: 1fr 1fr !important; gap: 12px; }
   .mini { padding: 14px; }

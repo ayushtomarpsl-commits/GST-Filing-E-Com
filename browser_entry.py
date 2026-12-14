@@ -1,7 +1,8 @@
 """Bridge between the browser (Pyodide worker) and the GST engine.
 
 ``run(files, period)`` mirrors web_app.py /process for uploaded files, but returns a
-plain dict instead of rendering a template. See docs/WEB-CONTRACT.md.
+plain dict instead of rendering a template. ``period``: "" or "MMYYYY" for a monthly
+return, "Q" or "QMMYYYY" (any month of the quarter) for a quarterly (QRMP) return. See docs/WEB-CONTRACT.md.
 Everything except ``downloads[].data`` (bytes) is JSON-serialisable.
 """
 from __future__ import annotations
@@ -53,6 +54,8 @@ def _clean(value: Any) -> Any:
 def _empty(error: str, period: str = "") -> Dict[str, Any]:
     return {
         "ok": False, "error": error, "period": period, "seller_gstin": "",
+        "frequency": "quarterly" if period.upper().startswith("Q") else "monthly",
+        "period_label": "", "months": [],
         "scan": {"source": "uploaded files", "entries": []},
         "guidance": [], "platforms": [],
         "totals": {"taxable": 0.0, "igst": 0.0, "cgst": 0.0, "sgst": 0.0,
@@ -68,7 +71,8 @@ def _excel_bytes(result: Any) -> bytes:
     try:
         GSTConsolidator.generate_excel(
             seller_gstin=result.seller_gstin,
-            period=result.period,
+            period=(result.period_label if result.frequency == "quarterly"
+                    else result.period),
             csv_rows=result.csv_rows,
             stats=result.breakdown_stats,
             flipkart_records=result.records_by_platform["Flipkart"],
@@ -98,19 +102,22 @@ def run(files: List[Tuple[str, bytes]], period: str = "") -> Dict[str, Any]:
 
         downloads: List[Dict[str, Any]] = []
         for card in result.cards:
+            if not card.filename:      # on-screen table only (e.g. month-wise tax)
+                continue
             downloads.append({
                 "filename": card.filename, "label": card.title,
                 "mime": "application/json",
                 "data": card.json_str.encode("utf-8"),
             })
-        csv_name = f"b2cs_offline_tool_{result.period}.csv"
+        tag = result.file_tag or result.period
+        csv_name = f"b2cs_offline_tool_{tag}.csv"
         downloads.append({
             "filename": csv_name, "label": "B2CS CSV (offline tool)",
             "mime": "text/csv",
             "data": write_csv_bytes(csv_rows_for_export(result.csv_rows)),
         })
         downloads.append({
-            "filename": f"consolidated_{result.period}.xlsx",
+            "filename": f"consolidated_{tag}.xlsx",
             "label": "Excel workbook (reconciliation)", "mime": XLSX_MIME,
             "data": _excel_bytes(result),
         })
@@ -119,13 +126,16 @@ def run(files: List[Tuple[str, bytes]], period: str = "") -> Dict[str, Any]:
             for d in downloads:
                 zf.writestr(d["filename"], d["data"])
         downloads.append({
-            "filename": f"gst_files_{result.period}.zip", "label": "All files (zip)",
+            "filename": f"gst_files_{tag}.zip", "label": "All files (zip)",
             "mime": "application/zip", "data": buf.getvalue(),
         })
 
         return {
             "ok": True, "error": None,
             "period": result.period,
+            "frequency": result.frequency,
+            "period_label": result.period_label,
+            "months": list(result.months),
             "seller_gstin": result.seller_gstin,
             "scan": {"source": "uploaded files",
                      "entries": _clean(result.scan_entries)},

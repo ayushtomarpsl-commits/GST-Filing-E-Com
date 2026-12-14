@@ -36,13 +36,28 @@ const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS runs_ts ON runs(ts)`,
   `CREATE INDEX IF NOT EXISTS runs_code ON runs(code)`,
   `CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT)`,
+  // One-time user profile (name + email typed once in the app, not verified). Key = email in lower case.
+  `CREATE TABLE IF NOT EXISTS profiles (
+     email TEXT PRIMARY KEY, name TEXT NOT NULL, created_at INTEGER NOT NULL, last_seen INTEGER NOT NULL,
+     device_id TEXT, code TEXT, client TEXT, country TEXT, city TEXT)`,
 ];
+// Columns added after the first release (SQLite has no ADD COLUMN IF NOT EXISTS).
+const ADDED_COLUMNS = { runs: { user_name: 'TEXT', user_email: 'TEXT' } };
 const SETTING_KEYS = ['contact_whatsapp', 'contact_text', 'price_text', 'default_days'];
 
 let schemaReady = false;
 export async function ensureSchema(env) {
   if (schemaReady) return;
   await env.DB.batch(SCHEMA.map((s) => env.DB.prepare(s)));
+  for (const [table, cols] of Object.entries(ADDED_COLUMNS)) {
+    const have = new Set(((await env.DB.prepare(`PRAGMA table_info(${table})`).all()).results || []).map((r) => r.name));
+    for (const [col, type] of Object.entries(cols)) {
+      if (have.has(col)) continue;
+      try { await env.DB.prepare(`ALTER TABLE ${table} ADD COLUMN ${col} ${type}`).run(); }
+      catch (e) { if (!/duplicate column/i.test(String(e && e.message))) throw e; } // another request added it first
+    }
+  }
+  await env.DB.prepare('CREATE INDEX IF NOT EXISTS runs_user ON runs(user_email)').run();
   schemaReady = true;
 }
 
@@ -67,6 +82,26 @@ function newCode() {
   }
   return out;
 }
+// Name + email the user typed once. No verification on purpose: it only tells the admin who used the app.
+export function cleanProfile(p) {
+  const name = str(p && p.name, 60).replace(/\s+/g, ' ');
+  const email = str(p && p.email, 120).toLowerCase();
+  if (name.length < 2) return { ok: false, error: 'Enter your name.' };
+  if (!/^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/.test(email)) return { ok: false, error: 'Enter a valid email address.' };
+  return { ok: true, name, email };
+}
+async function saveProfile(env, req, prof, row, deviceId, now) {
+  const cf = req.cf || {};
+  await env.DB.prepare(
+    `INSERT INTO profiles (email, name, created_at, last_seen, device_id, code, client, country, city)
+     VALUES (?1, ?2, ?3, ?3, ?4, ?5, ?6, ?7, ?8)
+     ON CONFLICT(email) DO UPDATE SET name = excluded.name, last_seen = excluded.last_seen, device_id = excluded.device_id,
+       code = excluded.code, client = excluded.client, country = COALESCE(excluded.country, profiles.country),
+       city = COALESCE(excluded.city, profiles.city)`,
+  ).bind(prof.email, prof.name, now, deviceId, row.code, row.client, cf.country || null, cf.city || null).run();
+}
+const PROFILE_NEEDED = { ok: false, reason: 'profile_needed', error: 'Enter your name and email first (one time only).' };
+
 const deviceOk = (d) => typeof d === 'string' && /^[A-Za-z0-9-]{16,64}$/.test(d);
 const gstinOk = (g) => /^[0-9]{2}[A-Z0-9]{13}$/.test(g);
 async function body(req) { try { return await req.json(); } catch (e) { return {}; } }
@@ -179,6 +214,7 @@ export async function handleApi(req, env, path) {
     if (path === '/api/activate') return activate(req, env);
     if (path === '/api/check') return check(req, env);
     if (path === '/api/logout') return json({ ok: true }, 200, clearCookie);
+    if (path === '/api/profile') return json(...(await profile(req, env)));
     if (path === '/api/run/start') return json(...(await runStart(req, env)));
     if (path === '/api/run/finish') return json(...(await runFinish(req, env)));
     return json({ ok: false, error: 'Not found.' }, 404);
@@ -308,19 +344,33 @@ async function check(req, env) {
   return json({ ok: true, token: t, ...(await licenceInfo(env, row, now)) }, 200, setCookie(t, row.expires_at, now));
 }
 
+async function profile(req, env) {
+  const now = Date.now();
+  const b = await body(req);
+  const { row, fail } = await licensed(env, b.token || cookieToken(req), b.deviceId, now);
+  if (fail) return [fail, 200];
+  const prof = cleanProfile(b.profile);
+  if (!prof.ok) return [{ ok: false, reason: 'bad_profile', error: prof.error }, 200];
+  await saveProfile(env, req, prof, row, b.deviceId, now);
+  return [{ ok: true, name: prof.name, email: prof.email }, 200];
+}
+
 async function runStart(req, env) {
   const now = Date.now();
   const b = await body(req);
   const { row, fail } = await licensed(env, b.token || cookieToken(req), b.deviceId, now);
   if (fail) return [fail, 200];
+  const prof = cleanProfile(b.profile);
+  if (!prof.ok) return [PROFILE_NEEDED, 200];
   if (row.max_runs && row.runs_used >= row.max_runs) {
     return [{ ok: false, reason: 'no_runs', error: 'All ' + row.max_runs + ' runs of this code are used. Ask for a new code.' }, 200];
   }
   // At most 30 started runs per code per hour (stops a stuck loop filling the log).
   const recent = await env.DB.prepare('SELECT COUNT(*) AS n FROM runs WHERE code = ? AND ts > ?').bind(row.code, now - 3600000).first();
   if (recent && recent.n >= 30) return [{ ok: false, reason: 'too_many', error: 'Too many runs in the last hour. Please wait a little.' }, 429];
-  const r = await env.DB.prepare('INSERT INTO runs (ts, code, client, device_id, country) VALUES (?, ?, ?, ?, ?)')
-    .bind(now, row.code, row.client, b.deviceId, (req.cf && req.cf.country) || null).run();
+  const r = await env.DB.prepare('INSERT INTO runs (ts, code, client, device_id, country, user_name, user_email) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .bind(now, row.code, row.client, b.deviceId, (req.cf && req.cf.country) || null, prof.name, prof.email).run();
+  await saveProfile(env, req, prof, row, b.deviceId, now);
   await env.DB.prepare('UPDATE codes SET last_seen = ? WHERE code = ?').bind(now, row.code).run();
   return [{ ok: true, runId: r.meta && r.meta.last_row_id, ...(await licenceInfo(env, row, now)) }, 200];
 }
@@ -412,14 +462,30 @@ async function admin(req, env, path) {
     if (path === '/api/admin/runs') {
       const limit = int(q('limit'), 1, 1000, 300);
       const code = normalizeCode(q('code'));
+      const email = str(q('email'), 120).toLowerCase();
       const runs = code
         ? await all('SELECT * FROM runs WHERE code = ? ORDER BY ts DESC LIMIT ?', code, limit)
-        : await all('SELECT * FROM runs ORDER BY ts DESC LIMIT ?', limit);
+        : email
+          ? await all('SELECT * FROM runs WHERE user_email = ? ORDER BY ts DESC LIMIT ?', email, limit)
+          : await all('SELECT * FROM runs ORDER BY ts DESC LIMIT ?', limit);
       return [{ ok: true, now, runs }, 200];
     }
     if (path === '/api/admin/visits') {
       const limit = int(q('limit'), 1, 2000, 500);
       return [{ ok: true, now, visits: await all('SELECT * FROM visits ORDER BY ts DESC LIMIT ?', limit) }, 200];
+    }
+    if (path === '/api/admin/users') {
+      // Everyone who typed a name + email, with what they did (matched on the email stored on each run).
+      const users = await all(`SELECT p.*, a.runs_total, a.runs_ok, a.runs_failed, a.first_run, a.last_run, a.gstins_n, a.gstins,
+          a.codes, a.devices, a.periods, a.tax_ok
+        FROM profiles p LEFT JOIN (
+          SELECT user_email, COUNT(*) AS runs_total, SUM(status = 'ok') AS runs_ok, SUM(status IN ('failed', 'blocked')) AS runs_failed,
+            MIN(ts) AS first_run, MAX(ts) AS last_run, COUNT(DISTINCT gstin) AS gstins_n, GROUP_CONCAT(DISTINCT gstin) AS gstins,
+            GROUP_CONCAT(DISTINCT code) AS codes, COUNT(DISTINCT device_id) AS devices, COUNT(DISTINCT period) AS periods,
+            SUM(CASE WHEN status = 'ok' THEN tax ELSE 0 END) AS tax_ok
+          FROM runs WHERE user_email IS NOT NULL GROUP BY user_email) a ON a.user_email = p.email
+        ORDER BY COALESCE(a.last_run, p.last_seen) DESC LIMIT 2000`);
+      return [{ ok: true, now, users }, 200];
     }
     if (path === '/api/admin/settings') return [{ ok: true, settings: await getSettings(env) }, 200];
     return [{ ok: false, error: 'Not found.' }, 404];
@@ -486,6 +552,11 @@ async function admin(req, env, path) {
   if (path === '/api/admin/promo-revoke') {
     const r = await env.DB.prepare('UPDATE promos SET revoked = ? WHERE code = ?').bind(b.undo ? 0 : 1, normalizeCode(b.code)).run();
     return r.meta && r.meta.changes ? [{ ok: true }, 200] : [{ ok: false, error: 'No such offer code.' }, 404];
+  }
+  if (path === '/api/admin/user-delete') {
+    // Removes the profile only; past runs keep the name + email they were made with.
+    const r = await env.DB.prepare('DELETE FROM profiles WHERE email = ?').bind(str(b.email, 120).toLowerCase()).run();
+    return r.meta && r.meta.changes ? [{ ok: true }, 200] : [{ ok: false, error: 'No such user.' }, 404];
   }
   if (path === '/api/admin/promo-delete') {
     const r = await env.DB.prepare('DELETE FROM promos WHERE code = ?').bind(normalizeCode(b.code)).run();
